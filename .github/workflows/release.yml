@@ -94,6 +94,8 @@ jobs:
                 cp "$package.sig" "release-assets/v${VERSION}-${distro}-$(basename "$package").sig"
               done
           done
+          # GPL-2.0-or-later: the Fedora RPM ships this module, so its source goes with every release.
+          tar -czf "release-assets/v${VERSION}-kwin-caret-source.tar.gz" -C packaging/linux kwin-caret
           python3 scripts/prepare-release-updater.py "$GH_REPO" "$RELEASE_TAG" "$VERSION" "docs/release_notes_v$VERSION.md" release-assets
           ls -l release-assets
       - name: Verify updater manifest and all signatures

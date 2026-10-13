@@ -4,7 +4,7 @@
 Vispeak is a Windows and Linux desktop application for local, offline voice transcription triggered by a global hotkey. The user presses Ctrl+Space, dictates, and the transcribed text is pasted into the active text field. Stack: Tauri 2, Rust (backend), React + TypeScript + Tailwind (frontend), whisper-rs, cpal, enigo, tauri-plugin-global-shortcut.
 
 ## Core rules
-1. **Windows and Linux.** Keep Windows integrations behind `cfg(windows)` and Linux integrations behind `cfg(target_os = "linux")`. Linux targets Fedora, Arch, Ubuntu and Debian, with both X11 and Wayland. Do not add macOS code.
+1. **Windows and Linux.** Keep Windows integrations behind `cfg(windows)` and Linux integrations behind `cfg(target_os = "linux")`. Linux targets Fedora, Ubuntu and Debian, with both X11 and Wayland. Arch builds were dropped after v1.4.1. Do not add macOS code.
 2. **MVP scope only.** Do not add features that are not part of the current task: no transcription history, cloud APIs, telemetry, auto-updates, or text post-processing. If you believe a feature would be useful, suggest it in one line at the end of your reply — but do not implement it.
 3. **Do not break working code.** After every significant change, verify: `cargo check` for Rust, `npm run tauri dev` for a full run. Do not refactor working code unless the current task directly requires it.
 4. **docs/PLAN.md is the source of truth.** Read it at the start of every session. At the end of every task, update it: what was done, what remains, known issues, and build-problem solutions (Troubleshooting section).
@@ -70,6 +70,32 @@ What to do instead of acting on your own:
 
 If unsure whether a message is a command to perform a git action, assume it is
 NOT, and ask.
+
+### Repositories and release pipeline (since 2026-10-13)
+- Source code lives ONLY in the private repo `V2P-Dev/Vispeak-src` (local `origin`).
+  The public repo `V2P-Dev/Vispeak` is release-only: README, LICENSE,
+  THIRD_PARTY_LICENSES.md, user part of docs/LINUX.md, screenshots and the GPL KWin
+  bridge source. NEVER push source code, branches or tags of `Vispeak-src` to the
+  public repo, and never add it as a git remote.
+- The public repo URL must never change: installed copies poll
+  `https://github.com/V2P-Dev/Vispeak/releases/latest/download/latest.json`.
+- A release is published by pushing tag `vX.Y.Z` to `Vispeak-src`. `release.yml` builds
+  Windows + Ubuntu/Debian/Fedora, signs, builds latest.json via
+  `scripts/prepare-release-updater.py`, verifies every signature against the app
+  pubkey, uploads a draft to `V2P-Dev/Vispeak` and publishes it as Latest.
+  `docs/release_notes_vX.Y.Z.md` must exist or the run fails.
+- A manual run of `release.yml` (workflow_dispatch) is a dry run: draft release
+  `vX.Y.Z-dryrun-<run id>` in the public repo, never published. Delete it after review.
+- `linux.yml` runs only manually, on pull requests, or from `release.yml`
+  (private repo Actions minutes are limited on the Free plan).
+- Secrets in `Vispeak-src`: `TAURI_SIGNING_PRIVATE_KEY`,
+  `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, `RELEASE_TOKEN` (fine-grained PAT, Contents
+  read/write on `V2P-Dev/Vispeak` only, expires ~2027-10; renew before expiry or
+  releases fail). The public repo holds no secrets and has Actions disabled.
+- The KWin caret bridge (`packaging/linux/kwin-caret/`) is GPL-2.0-or-later. Every
+  release attaches `vX.Y.Z-kwin-caret-source.tar.gz`. If the bridge changes, also
+  update its copy in the public repo (command-gated like any push).
+- License: proprietary ("All rights reserved"); versions up to v1.4.1 were MIT.
 
 ### Release invariants (once a release command is given)
 - Consistency with the first release v0.1.1: release-notes structure, latest.json

@@ -6,7 +6,7 @@
 > в оригинале (англ.).
 
 Vispeak — desktop-приложение для локальной офлайн-транскрибации
-голоса по глобальной горячей клавише (аналог SuperWhisper). Windows + Linux (порт для Fedora, Arch, Ubuntu и Debian).
+голоса по глобальной горячей клавише (аналог SuperWhisper). Windows + Linux (Fedora, Ubuntu, Debian; Arch прекращён после v1.4.1).
 Разработка ведётся промтами через агента (Antigravity IDE). Проект начат с нуля.
 
 ---
@@ -229,11 +229,12 @@ Vispeak — desktop-приложение для локальной офлайн-
 - Тихая проверка при старте (~3с, таймаут ~10с, нет сети -> молча); ручная кнопка.
 - Кнопка «Доступно обновление vX.Y.Z» -> диалог (release notes, скролл) ->
   «Обновить сейчас» -> прогресс -> relaunch; «Позже» -> кнопка висит тихо.
-- Порядок релиза: version в tauri.conf.json + package.json -> commit ->
-  git tag vX.Y.Z -> push тега -> GitHub Actions (release.yml) собирает, подписывает,
-  публикует релиз с .exe и latest.json (release notes из docs/release_notes_vX.Y.Z.md при наличии).
-- Ключи: приватный ключ + пароль НЕ в репо (Bitwarden); GitHub Secrets
-  TAURI_SIGNING_PRIVATE_KEY, TAURI_SIGNING_PRIVATE_KEY_PASSWORD для tauri-action.
+- Порядок релиза (с 2026-10-13): version в tauri.conf.json + package.json -> commit ->
+  git tag vX.Y.Z -> push тега в приватный V2P-Dev/Vispeak-src -> release.yml собирает,
+  подписывает и публикует релиз в публичный V2P-Dev/Vispeak (release notes из
+  docs/release_notes_vX.Y.Z.md обязательны). Подробности: GEMINI.md, "Repositories and release pipeline".
+- Ключи: приватный ключ + пароль НЕ в репо (Bitwarden); GitHub Secrets в Vispeak-src:
+  TAURI_SIGNING_PRIVATE_KEY, TAURI_SIGNING_PRIVATE_KEY_PASSWORD, RELEASE_TOKEN (PAT, ~2027-10).
 
 ---
 
@@ -566,12 +567,12 @@ Measured cost per release (v1.4.1 run): Windows 12 min (x2 billing) + Linux 3×1
 
 - [x] 1. (2026-10-13: passed on V2P-Dev/vispeak-retag-test — tags force-moved to an orphan commit, releases stayed published, Latest kept, latest.json and per-tag assets 200, tag source archive shows stripped tree, old SHA still 200 by direct URL. Throwaway repo not deleted yet.) Retag test on a throwaway public repo: release + `latest.json` + asset, force-move tag in place to an orphan commit. Done-check: release stays published and Latest; `releases/latest/download/latest.json` and `releases/download/<tag>/<asset>` return 200 after the move. Throwaway repo deleted on owner OK.
 - [x] 2. (2026-10-13: /home/vi/Backups/vispeak-repo-split-2026-10-13 — mirror 38 commits, 18 tags, refs.txt, releases.json, 111 assets size-verified, release bodies.) Backup outside the repo (dated folder): `git clone --mirror`, all assets of 18 releases, tag→SHA list. Done-check: 18 tags and asset counts match `gh release view`.
-- [~] 0. (2026-10-13: owner confirms the key exists, declined local check; verify via signature check in step 5.) BLOCKER: owner confirms an offline copy of the Tauri updater private key + password (Actions secrets are write-only). Done-check: local `tauri signer sign` of a test file verifies against the pubkey in `src-tauri/tauri.conf.json`; key value never printed.
+- [x] 0. (verified 2026-10-13 by step 5: minisign verified all 5 packages against the app pubkey.) (2026-10-13: owner confirms the key exists, declined local check; verify via signature check in step 5.) BLOCKER: owner confirms an offline copy of the Tauri updater private key + password (Actions secrets are write-only). Done-check: local `tauri signer sign` of a test file verifies against the pubkey in `src-tauri/tauri.conf.json`; key value never printed.
 - [x] 3. (2026-10-13: repo created by owner; Actions disabled; refs identical to public — main 38 commits, 18 tags. Secrets not added yet.) Create private `V2P-Dev/Vispeak-src`, push full mirror. Done-check: 38 commits on `main`, 18 tags. Owner adds `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` and a fine-grained PAT (contents:write on `V2P-Dev/Vispeak` only).
 - [x] 4. (2026-10-13, local, not committed: release.yml builds Windows without tauri-action and without the PAT; only publish-release holds RELEASE_TOKEN and writes to V2P-Dev/Vispeak; manual run = dry-run draft under tag v<ver>-dryrun-<run id>; latest.json built by scripts/prepare-release-updater.py — reproduces the published v1.4.1 manifest exactly; all .sig verified with minisign against the app pubkey; actions pinned by SHA; Linux CI manual + called from release, Arch removed, artifacts retention 1 day; LICENSE proprietary with MIT/GPL exceptions; Cargo license LicenseRef-Proprietary; GPL section in THIRD_PARTY_LICENSES.md; actionlint 1.7.7 clean.) Workflows in private repo: releases created in public repo (tauri-action `owner`/`repo`, `gh ... -R V2P-Dev/Vispeak` with PAT, commitish = public `main`); Linux build `workflow_dispatch` + `workflow_call` only; Arch removed (matrix, PKGBUILD, tarball, docs). License → "All rights reserved". Done-check: diff reviewed; `latest.json` URL assertion kept.
-- [ ] 5. Pipeline test before stripping public (method agreed with owner). Done-check: assets and `latest.json` land in the target repo with valid signatures.
-- [ ] 6. Strip public repo (separate owner OK with exact commands): orphan commit with README, LICENSE, THIRD_PARTY_LICENSES.md (+ `docs/LINUX.md` if kept), no workflows; force-push `main`; force-move all 18 tags; re-assert `--latest` on v1.4.1. Done-check: `git ls-remote` shows all tags on the new commit; release list unchanged.
-- [ ] 7. External verification: updater URLs 200; update check from an installed copy. Done-check: recorded here.
+- [x] 5. (2026-10-13: run 38458819249 in Vispeak-src, all jobs green; draft v1.4.1-dryrun-38458819249 in V2P-Dev/Vispeak with 11 assets, manifest validated, 5 signatures verified, RPM License LicenseRef-Proprietary and CaretBridge included; draft deleted, Latest still v1.4.1.) Pipeline test before stripping public (method agreed with owner). Done-check: assets and `latest.json` land in the target repo with valid signatures.
+- [x] 6. (2026-10-13: public main + 18 tags moved in place to e286a82, v1.4.0/v1.4.1 annotated; 18 releases published, 0 drafts, Latest v1.4.1; Arch assets removed from v1.3.0–v1.4.1; signing secrets deleted; Actions and wiki disabled. 24 old Actions runs and 20 artifacts deleted.) Follow-up: release.yml attaches vX.Y.Z-kwin-caret-source.tar.gz (GPL) to every release; release model documented in GEMINI.md. Strip public repo (separate owner OK with exact commands): orphan commit with README, LICENSE, THIRD_PARTY_LICENSES.md (+ `docs/LINUX.md` if kept), no workflows; force-push `main`; force-move all 18 tags; re-assert `--latest` on v1.4.1. Done-check: `git ls-remote` shows all tags on the new commit; release list unchanged.
+- [~] 7. (2026-10-13: latest.json, v1.4.1 exe/rpm, v1.4.0 exe and blob/v1.4.1/docs/LINUX.md respond; manifest URLs all under releases/download/v1.4.1. In-app update check not done — no newer version exists yet; first real check at the next release.) External verification: updater URLs 200; update check from an installed copy. Done-check: recorded here.
 - [x] 8. (2026-10-13: done right after step 3.) Local `origin` → private repo. Done-check: `git remote -v`, `git fetch` ok.
 
 Amendments from opus-reviewer (2026-10-13):
