@@ -90,8 +90,8 @@ NOT, and ask.
   (private repo Actions minutes are limited on the Free plan).
 - Secrets in `Vispeak-src`: `TAURI_SIGNING_PRIVATE_KEY`,
   `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, `RELEASE_TOKEN` (fine-grained PAT, Contents
-  read/write on `V2P-Dev/Vispeak` only, expires ~2027-10; renew before expiry or
-  releases fail). The public repo holds no secrets and has Actions disabled.
+  read/write on `V2P-Dev/Vispeak` only, no expiration; if it is revoked or
+  regenerated, update the secret or releases fail). The public repo holds no secrets and has Actions disabled.
 - The KWin caret bridge (`packaging/linux/kwin-caret/`) is GPL-2.0-or-later. Every
   release attaches `vX.Y.Z-kwin-caret-source.tar.gz`. If the bridge changes, also
   update its copy in the public repo (command-gated like any push).

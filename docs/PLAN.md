@@ -234,7 +234,7 @@ Vispeak — desktop-приложение для локальной офлайн-
   подписывает и публикует релиз в публичный V2P-Dev/Vispeak (release notes из
   docs/release_notes_vX.Y.Z.md обязательны). Подробности: GEMINI.md, "Repositories and release pipeline".
 - Ключи: приватный ключ + пароль НЕ в репо (Bitwarden); GitHub Secrets в Vispeak-src:
-  TAURI_SIGNING_PRIVATE_KEY, TAURI_SIGNING_PRIVATE_KEY_PASSWORD, RELEASE_TOKEN (PAT, ~2027-10).
+  TAURI_SIGNING_PRIVATE_KEY, TAURI_SIGNING_PRIVATE_KEY_PASSWORD, RELEASE_TOKEN (PAT, бессрочный).
 
 ---
 
