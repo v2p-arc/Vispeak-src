@@ -1,6 +1,6 @@
 # Linux
 
-Linux-порт для x86_64 включён в v1.3.0: `.deb` для Ubuntu/Debian, `.rpm` для Fedora и архив для Arch с PKGBUILD. Пользовательское тестирование этой версии ограничено Fedora Linux 44 KDE Plasma Desktop Edition, Plasma 6.7.5 / KWin 6.7.5, Wayland. Сборки CI не означают проверку работы приложения на других системах.
+Linux-порт для x86_64 включён в v1.3.0: `.deb` для Ubuntu/Debian и `.rpm` для Fedora. Сборки для Arch прекращены после v1.4.1. Пользовательское тестирование этой версии ограничено Fedora Linux 44 KDE Plasma Desktop Edition, Plasma 6.7.5 / KWin 6.7.5, Wayland. Сборки CI не означают проверку работы приложения на других системах.
 
 ## Целевые системы
 
@@ -9,7 +9,6 @@ Linux-порт для x86_64 включён в v1.3.0: `.deb` для Ubuntu/Debi
 | Ubuntu | `.deb` | 24.04+ |
 | Debian | `.deb` | 13+ |
 | Fedora | `.rpm` | 44 (база сборки CI) |
-| Arch | архив `.tar.gz`, `PKGBUILD` для сборки пакета | актуальная система после `pacman -Syu` |
 
 Готовый статический ONNX Runtime из `ort-sys 2.0.0-rc.12` требует символы glibc 2.38+. На Ubuntu 22.04 Rust-код проверяется, но линковка падает с `__isoc23_strtol/strtoll/strtoull`. Для старых систем потребуется отдельно собранный совместимый ONNX Runtime. Версии зависимостей распознавания не понижались.
 
@@ -25,7 +24,7 @@ Linux-порт для x86_64 включён в v1.3.0: `.deb` для Ubuntu/Debi
 - В KDE и других Wayland-композиторах с layer-shell оверлей использует отдельную поверхность с запретом клавиатурного фокуса и привязкой к краю экрана. Режим «у курсора» запрашивает координаты текстовой каретки через AT-SPI; если приложение их не предоставляет, мини-оверлей отображается в резервной позиции из настроек. В GNOME без layer-shell позиционирование обычного окна определяет композитор. Фокусируемость оверлея выключена через GTK и Tauri. Прозрачность в текущем Fedora-сеансе ещё проверяется.
 - Восстановление буфера сохраняет текст или PNG. Исходный набор нескольких MIME-форматов (например, форматирование HTML) целиком не сохраняется. Неизвестный формат отменяет вставку при политике восстановления. Новое содержимое, скопированное пользователем во время задержки, не перезаписывается.
 - Приглушение звука использует `pactl` и PulseAudio либо PipeWire с `pipewire-pulse`; восстанавливаются отдельные потоки, собственный процесс исключён.
-- Автозапуск использует существующий Tauri-плагин. Рабочее окружение может запрашивать управление клавиатурой при каждом запуске; тихий старт не подавляет системный диалог разрешений. Начиная с v1.4.0, установленный Fedora RPM или Ubuntu/Debian DEB проверяет обновления в настройках, скачивает подписанный пакет и устанавливает его после системного запроса прав администратора. Манифест выбирает пакет для соответствующего дистрибутива. Исходный Linux-пакет v1.3.0 требует одной ручной установки новой версии: его проверка обновлений была отключена. Arch и сборки из исходников обновляются пакетным менеджером.
+- Автозапуск использует существующий Tauri-плагин. Рабочее окружение может запрашивать управление клавиатурой при каждом запуске; тихий старт не подавляет системный диалог разрешений. Начиная с v1.4.0, установленный Fedora RPM или Ubuntu/Debian DEB проверяет обновления в настройках, скачивает подписанный пакет и устанавливает его после системного запроса прав администратора. Манифест выбирает пакет для соответствующего дистрибутива. Исходный Linux-пакет v1.3.0 требует одной ручной установки новой версии: его проверка обновлений была отключена. Сборки из исходников обновляются пересборкой.
 - В GNOME значок трея может потребовать расширение AppIndicator. Автозапуск и закрытие окна следует проверять с доступным треем.
 
 Настройки, модели и история: `~/.local/share/app.vispeak` (или `$XDG_DATA_HOME/app.vispeak`). Данные Windows не перемещаются автоматически.
@@ -45,12 +44,6 @@ Fedora:
 
 ```bash
 sudo dnf install nodejs npm rust cargo rustfmt gcc-c++ cmake clang clang-devel llvm-devel pkgconf-pkg-config gtk3-devel gtk-layer-shell-devel webkit2gtk4.1-devel libayatana-appindicator-gtk3-devel gtk-layer-shell-devel librsvg2-devel patchelf openssl-devel alsa-lib-devel libX11-devel libXtst-devel libXi-devel xdotool xclip wl-clipboard pulseaudio-utils rpm-build
-```
-
-Arch:
-
-```bash
-sudo pacman -Syu --needed base-devel rust nodejs npm clang cmake pkgconf gtk3 gtk-layer-shell webkit2gtk-4.1 libappindicator-gtk3 librsvg patchelf openssl alsa-lib libx11 libxtst libxi xdotool xclip wl-clipboard libpulse
 ```
 
 Также установите `xdg-desktop-portal` и backend вашего окружения.
@@ -85,11 +78,9 @@ npm run tauri dev
 
 `tauri.linux.conf.json` автоматически объединяется с основным конфигом только в Linux. Ключ подписания не нужен. Результат: `src-tauri/target/linux/release/bundle/deb/` и `rpm/`.
 
-Arch: после публикации исходников используйте `cd packaging/arch && makepkg -si`. `PKGBUILD` получает исходники из upstream Git, а не незакоммиченные изменения рабочего дерева. Для проверки текущего рабочего дерева на Arch можно скопировать его в `packaging/arch/src/vispeak` без `node_modules` и `src-tauri/target`, затем выполнить `makepkg --noextract`; каталог должен содержать Git-метаданные для `pkgver()`.
-
 ## Проверки
 
-CI `.github/workflows/linux.yml` проверяет Rust, тесты, X11-буфер в Xvfb и сборку на Ubuntu, Debian, Fedora и Arch. Workflow загружает артефакты сборки и не публикует релизы.
+CI `.github/workflows/linux.yml` проверяет Rust, тесты, X11-буфер в Xvfb и сборку на Ubuntu, Debian и Fedora. Запускается вручную (`workflow_dispatch`) или из релизного workflow; сам релизы не публикует.
 
 ```bash
 cargo test --locked --manifest-path src-tauri/Cargo.toml --lib

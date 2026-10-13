@@ -1,139 +1,132 @@
 name: 'Publish Release'
 
+# Source lives in the private V2P-Dev/Vispeak-src; releases are published to the
+# public V2P-Dev/Vispeak, which installed copies poll for updates.
+# A tag push publishes. A manual run is a dry run: it uploads a draft release
+# under a throwaway tag name that is never created, and leaves it for review.
+
 on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GH_REPO: V2P-Dev/Vispeak
 
 jobs:
-  publish-tauri:
-    permissions:
-      contents: write
+  build-windows:
     runs-on: windows-latest
-
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: setup node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: lts/*
 
       - name: install Rust stable
-        uses: dtolnay/rust-toolchain@stable
+        uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
         with:
           targets: x86_64-pc-windows-msvc
 
       - name: install frontend dependencies
         run: npm ci
 
-      - name: Read release notes
-        id: release_notes
-        shell: bash
-        run: |
-          if [ -f "docs/release_notes_${{ github.ref_name }}.md" ]; then
-            EOF=$(dd if=/dev/urandom bs=15 count=1 status=none | base64)
-            echo "body<<$EOF" >> "$GITHUB_OUTPUT"
-            cat "docs/release_notes_${{ github.ref_name }}.md" >> "$GITHUB_OUTPUT"
-            echo "" >> "$GITHUB_OUTPUT"
-            echo "$EOF" >> "$GITHUB_OUTPUT"
-          else
-            echo "body=Новая версия Vispeak доступна для установки. Подробности см. на странице релиза GitHub." >> "$GITHUB_OUTPUT"
-          fi
-
-      - uses: tauri-apps/tauri-action@v0
+      - name: Build signed Windows installers
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: npm run tauri build -- --ci
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          tagName: v__VERSION__ 
-          releaseName: 'v__VERSION__'
-          releaseBody: ${{ steps.release_notes.outputs.body }}
-          releaseDraft: true
-          prerelease: false
-          updaterJsonPreferNsis: true
+          name: vispeak-windows
+          path: |
+            src-tauri/target/release/bundle/nsis/*-setup.exe
+            src-tauri/target/release/bundle/nsis/*-setup.exe.sig
+            src-tauri/target/release/bundle/msi/*.msi
+            src-tauri/target/release/bundle/msi/*.msi.sig
+          if-no-files-found: error
+          retention-days: 1
 
   build-linux:
     uses: ./.github/workflows/linux.yml
+    with:
+      sign: true
     secrets: inherit
 
+  # Only this job holds the token that can write to the public repository.
   publish-release:
-    needs: [publish-tauri, build-linux]
+    needs: [build-windows, build-linux]
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          pattern: vispeak-linux-*
-          path: linux-artifacts
-      - name: Prepare distribution-specific assets
-        env:
-          RELEASE_TAG: ${{ github.ref_name }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: vispeak-*
+          path: artifacts
+      - name: Resolve release tag
+        run: |
+          VERSION=$(python3 -c "import json; print(json.load(open('src-tauri/tauri.conf.json'))['version'])")
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            test "$GITHUB_REF_NAME" = "v$VERSION" || { echo "Tag $GITHUB_REF_NAME does not match version $VERSION"; exit 1; }
+            TAG="$GITHUB_REF_NAME"
+          else
+            TAG="v$VERSION-dryrun-$GITHUB_RUN_ID"
+          fi
+          test -f "docs/release_notes_v$VERSION.md" || { echo "Missing docs/release_notes_v$VERSION.md"; exit 1; }
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
+      - name: Prepare assets and updater manifest
         run: |
           mkdir release-assets
+          find artifacts/vispeak-windows -type f -exec cp {} release-assets/ \;
           for distro in ubuntu debian fedora; do
-            find "linux-artifacts/vispeak-linux-$distro" -type f \( -name '*.deb' -o -name '*.rpm' \) -print0 |
+            find "artifacts/vispeak-linux-$distro" -type f \( -name '*.deb' -o -name '*.rpm' \) -print0 |
               while IFS= read -r -d '' package; do
-                cp "$package" "release-assets/${RELEASE_TAG}-${distro}-$(basename "$package")"
-                cp "$package.sig" "release-assets/${RELEASE_TAG}-${distro}-$(basename "$package").sig"
+                cp "$package" "release-assets/v${VERSION}-${distro}-$(basename "$package")"
+                cp "$package.sig" "release-assets/v${VERSION}-${distro}-$(basename "$package").sig"
               done
           done
-          install -Dm755 linux-artifacts/vispeak-linux-arch/vispeak arch-package/usr/bin/vispeak
-          install -Dm644 packaging/arch/vispeak.desktop arch-package/usr/share/applications/app.vispeak.desktop
-          install -Dm644 src-tauri/icons/128x128.png arch-package/usr/share/icons/hicolor/128x128/apps/vispeak.png
-          install -Dm644 LICENSE arch-package/usr/share/licenses/vispeak/LICENSE
-          cp packaging/arch/PKGBUILD "release-assets/${RELEASE_TAG}-arch-PKGBUILD"
-          tar -czf "release-assets/${RELEASE_TAG}-arch-x86_64.tar.gz" -C arch-package .
-      - name: Verify Windows updater manifest before publication
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ github.ref_name }}
+          python3 scripts/prepare-release-updater.py "$GH_REPO" "$RELEASE_TAG" "$VERSION" "docs/release_notes_v$VERSION.md" release-assets
+          ls -l release-assets
+      - name: Verify updater manifest and all signatures
         run: |
-          gh release download "$RELEASE_TAG" --pattern latest.json --pattern '*.exe.sig' --dir updater-check
-          python3 - <<'PYVERIFY'
-          import json, os
-          from pathlib import Path
-          manifest = json.loads(Path("updater-check/latest.json").read_text())
-          assert manifest["version"].lstrip("v") == os.environ["RELEASE_TAG"].lstrip("v")
-          platforms = manifest["platforms"]
-          windows = [value for key, value in platforms.items() if key in ("windows-x86_64", "windows-x86_64-nsis")]
-          assert windows, "Missing Windows x64 updater"
-          for platform in windows:
-              url = platform["url"]
-              assert url.startswith("https://github.com/V2P-Dev/Vispeak/releases/download/" + os.environ["RELEASE_TAG"] + "/")
-              assert url.endswith("-setup.exe"), "Updater must use NSIS"
-              signature = Path("updater-check", url.rsplit("/", 1)[-1] + ".sig").read_text().strip()
-              assert signature and platform["signature"].strip() == signature
-          print("Windows NSIS updater manifest validated")
-          PYVERIFY
-      - name: Merge Linux updates and verify all signatures
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ github.ref_name }}
-        run: |
-          python3 scripts/prepare-release-updater.py "$RELEASE_TAG" updater-check/latest.json release-assets
-          gh release download "$RELEASE_TAG" --pattern '*-setup.exe' --dir updater-check
           sudo apt-get update -qq
           sudo apt-get install -y minisign
-          python3 - <<'PYPUBKEY'
-          import base64, json
+          python3 - <<'PYVERIFY'
+          import base64, json, os
           from pathlib import Path
           config = json.loads(Path('src-tauri/tauri.conf.json').read_text())
-          Path('updater-check/updater.pub').write_bytes(base64.b64decode(config['plugins']['updater']['pubkey']))
-          PYPUBKEY
-          for signature in updater-check/*.exe.sig release-assets/*.deb.sig release-assets/*.rpm.sig; do
-            decoded="updater-check/$(basename "$signature").minisig"
+          Path('updater.pub').write_bytes(base64.b64decode(config['plugins']['updater']['pubkey']))
+          manifest = json.loads(Path("release-assets/latest.json").read_text())
+          assert manifest["version"] == os.environ["VERSION"]
+          prefix = f"https://github.com/{os.environ['GH_REPO']}/releases/download/{os.environ['RELEASE_TAG']}/"
+          for name, platform in manifest["platforms"].items():
+              assert platform["url"].startswith(prefix), name
+          for key in ("windows-x86_64", "windows-x86_64-nsis"):
+              assert manifest["platforms"][key]["url"].endswith("-setup.exe"), "Updater must use NSIS"
+          print("Updater manifest validated:", ", ".join(manifest["platforms"]))
+          PYVERIFY
+          for signature in release-assets/*.sig; do
+            decoded="$RUNNER_TEMP/$(basename "$signature").minisig"
             base64 --decode "$signature" > "$decoded"
-            minisign -Vm "${signature%.sig}" -x "$decoded" -p updater-check/updater.pub
+            minisign -Vm "${signature%.sig}" -x "$decoded" -p updater.pub
           done
-          gh release upload "$RELEASE_TAG" updater-check/latest.json --clobber
-      - name: Upload Linux assets and publish completed release
+      - name: Upload draft release
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
-          gh release upload "$RELEASE_TAG" release-assets/* --clobber
-          gh release edit "$RELEASE_TAG" --draft=false --latest
+          gh release create "$RELEASE_TAG" release-assets/* --draft --target main \
+            --title "$RELEASE_TAG" --notes-file "docs/release_notes_v$VERSION.md"
+      - name: Publish release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: gh release edit "$RELEASE_TAG" --draft=false --latest

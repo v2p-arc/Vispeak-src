@@ -81,27 +81,11 @@ Download the Fedora `.rpm`, then run in the download directory:
 sudo dnf install ./*fedora*.rpm
 ```
 
-### Arch Linux
-
-Update the system and install build tools:
-
-```bash
-sudo pacman -Syu --needed base-devel git
-```
-
-Download `v<version>-arch-PKGBUILD` from Assets, place it in a separate directory, rename it to `PKGBUILD`, review the recipe and run **without sudo**:
-
-```bash
-makepkg -si
-```
-
-The recipe builds the current `main` sources and installs `vispeak-git`; it is not published to the AUR. A prebuilt Arch `.tar.gz` is also available for manual installation; dependencies and build instructions are in the [Linux guide](docs/LINUX.md).
-
 ### First Launch on Linux
 
 Start **Vispeak** from the application menu or run `vispeak`. On Wayland, approve portal requests for hotkeys and keyboard control. Check the actual system-assigned shortcut in Controls; use the system shortcut configuration button if needed.
 
-You need `xdg-desktop-portal` and a desktop backend implementing GlobalShortcuts and RemoteDesktop, such as KDE. X11 uses `xdotool` and `xclip`. GNOME may need an AppIndicator extension for the tray icon. Starting with v1.4.0, installed Fedora RPM and Ubuntu/Debian DEB packages can check for updates in settings and install signed packages after a system administrator prompt. The original Linux v1.3.0 package needs one manual upgrade to enable this. Arch/source builds use the package manager.
+You need `xdg-desktop-portal` and a desktop backend implementing GlobalShortcuts and RemoteDesktop, such as KDE. X11 uses `xdotool` and `xclip`. GNOME may need an AppIndicator extension for the tray icon. Starting with v1.4.0, installed Fedora RPM and Ubuntu/Debian DEB packages can check for updates in settings and install signed packages after a system administrator prompt. The original Linux v1.3.0 package needs one manual upgrade to enable this. Source builds are updated by rebuilding.
 
 **Application testing of v1.4.0 is limited to Fedora Linux 44 KDE Plasma Desktop Edition, Plasma 6.7.5 / KWin 6.7.5, Wayland.** Builds for other systems do not confirm runtime testing. The user confirmed working window buttons, caret placement, audio ducking, and particle clipping on Fedora KDE Wayland. See the [Linux guide](docs/LINUX.md) for further dependencies and limitations.
 
@@ -119,8 +103,8 @@ Wayland inserts the completed result; live typing is disabled. Shortcuts must in
 Windows requires Rust stable, Node.js 22+, LLVM and MSVC Build Tools. Linux system dependencies and dev setup are documented in the [Linux guide](docs/LINUX.md).
 
 ```bash
-git clone https://github.com/V2P-Dev/Vispeak.git
-cd Vispeak
+git clone https://github.com/V2P-Dev/Vispeak-src.git
+cd Vispeak-src
 npm ci
 npm run tauri dev
 ```
@@ -128,5 +112,5 @@ npm run tauri dev
 Release build: `npm run tauri build` on Windows, `npm run build:linux -- --bundles deb,rpm -- --locked` on Linux.
 
 ## License
-Vispeak is licensed under the MIT License. See [LICENSE](./LICENSE) for details.
+Vispeak is proprietary software, © V2P | Vladimir Puchnin. All rights reserved. Versions up to and including v1.4.1 were published under the MIT License. See [LICENSE](./LICENSE) for details.
 Information about third-party libraries and models is available in [THIRD_PARTY_LICENSES.md](./THIRD_PARTY_LICENSES.md).

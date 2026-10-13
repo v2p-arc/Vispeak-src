@@ -2,6 +2,10 @@ name: Linux builds
 
 on:
   workflow_call:
+    inputs:
+      sign:
+        type: boolean
+        default: false
     secrets:
       TAURI_SIGNING_PRIVATE_KEY:
         required: false
@@ -9,15 +13,6 @@ on:
         required: false
   workflow_dispatch:
   pull_request:
-    paths:
-      - 'src/**'
-      - 'src-tauri/**'
-      - 'package*.json'
-      - 'packaging/**'
-      - 'scripts/**'
-      - '.github/workflows/linux.yml'
-  push:
-    branches: [main]
     paths:
       - 'src/**'
       - 'src-tauri/**'
@@ -46,9 +41,6 @@ jobs:
           - distro: fedora
             image: fedora:44
             bundles: rpm
-          - distro: arch
-            image: archlinux:latest
-            bundles: none
     defaults:
       run:
         shell: bash
@@ -65,29 +57,22 @@ jobs:
       - name: Install Fedora build dependencies
         if: matrix.distro == 'fedora'
         run: dnf install -y git curl gcc-c++ cmake clang clang-devel llvm-devel pkgconf-pkg-config gtk3-devel gtk-layer-shell-devel webkit2gtk4.1-devel libayatana-appindicator-gtk3-devel gtk-layer-shell-devel librsvg2-devel patchelf openssl-devel alsa-lib-devel libX11-devel libXtst-devel libXi-devel xclip xdotool xorg-x11-server-Xvfb xorg-x11-xauth rpm-build kwin-devel qt6-qtdeclarative-devel kf6-kconfig-devel
-      - name: Install Arch build dependencies
-        if: matrix.distro == 'arch'
-        run: pacman -Syu --noconfirm git curl base-devel cmake clang rust nodejs npm pkgconf gtk3 gtk-layer-shell webkit2gtk-4.1 libappindicator-gtk3 librsvg patchelf openssl alsa-lib libx11 libxtst libxi xclip xdotool xorg-server-xvfb xorg-xauth
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
       - run: npm ci
       - run: cargo check --locked --manifest-path src-tauri/Cargo.toml
       - run: cargo test --locked --manifest-path src-tauri/Cargo.toml --lib
       - name: Test X11 clipboard preservation
         run: xvfb-run -a cargo test --locked --manifest-path src-tauri/Cargo.toml --lib paste::tests -- --ignored --test-threads=1
       - name: Build distribution package
-        if: matrix.bundles != 'none'
         env:
           VISPEAK_BUILD_KWIN_CARET: ${{ matrix.distro == 'fedora' && '1' || '0' }}
         run: npm run build:linux -- --bundles ${{ matrix.bundles }} -- --locked
-      - name: Build Arch executable
-        if: matrix.bundles == 'none'
-        run: npm run build:linux -- --no-bundle -- --locked
       - name: Sign Linux update packages
-        if: matrix.bundles != 'none' && startsWith(github.ref, 'refs/tags/v')
+        if: inputs.sign
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
@@ -97,7 +82,7 @@ jobs:
             while IFS= read -r -d '' package; do
               npx tauri signer sign "$package"
             done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: vispeak-linux-${{ matrix.distro }}
           path: |
@@ -105,5 +90,5 @@ jobs:
             src-tauri/target/linux/release/bundle/**/*.rpm
             src-tauri/target/linux/release/bundle/**/*.deb.sig
             src-tauri/target/linux/release/bundle/**/*.rpm.sig
-            src-tauri/target/linux/release/vispeak
           if-no-files-found: error
+          retention-days: 1

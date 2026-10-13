@@ -59,7 +59,12 @@ Pre-trained Voice Activity Detection model bundled inside the application execut
 ### Application Icon (`logo.png`)
 **Authorship**: Generated using AI (Nano Banana 2 pro).
 
-## 4. Downloadable AI Models (Not Bundled)
+## 4. KWin Caret Bridge (Fedora RPM, GPL)
+The Fedora RPM ships `VispeakCaretBridge`, a KWin plugin that links against `libkwin` (KDE, GPL-2.0-or-later).
+The plugin's own source code is licensed under **GPL-2.0-or-later** and is published in the public repository
+https://github.com/V2P-Dev/Vispeak under `packaging/linux/kwin-caret/`. The plugin is loaded by KWin, not by Vispeak: Vispeak does not link against it and asks KWin over D-Bus to load a QML script that imports it.
+
+## 5. Downloadable AI Models (Not Bundled)
 Vispeak does **not** include speech recognition models out-of-the-box. Users must explicitly download a model of their choice from within the app.
 These models are downloaded from Hugging Face. Their licenses apply to the models themselves:
 

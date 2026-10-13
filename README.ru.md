@@ -81,27 +81,11 @@ sudo apt install ./*debian*.deb
 sudo dnf install ./*fedora*.rpm
 ```
 
-### Arch Linux
-
-Установите инструменты сборки и обновите систему:
-
-```bash
-sudo pacman -Syu --needed base-devel git
-```
-
-Скачайте `v<версия>-arch-PKGBUILD` из Assets, поместите его в отдельную папку, переименуйте в `PKGBUILD`, просмотрите рецепт и выполните **без sudo**:
-
-```bash
-makepkg -si
-```
-
-Рецепт собирает текущие исходники ветки `main` и устанавливает `vispeak-git`; в AUR он не опубликован. Готовый Arch-архив `.tar.gz` также доступен для ручной установки; зависимости и сборка описаны в [руководстве Linux](docs/LINUX.md).
-
 ### Первый запуск на Linux
 
 Запустите **Vispeak** из меню приложений или командой `vispeak`. На Wayland подтвердите запросы порталов для горячих клавиш и управления клавиатурой. В «Управлении» проверьте назначенное системой сочетание; при необходимости нажмите «Настроить горячие клавиши в системе».
 
-Нужен `xdg-desktop-portal` и backend вашего окружения с GlobalShortcuts и RemoteDesktop, например KDE. На X11 используются `xdotool` и `xclip`. В GNOME для значка трея может понадобиться расширение AppIndicator. Начиная с v1.4.0, установленные Fedora RPM и Ubuntu/Debian DEB проверяют обновления в настройках и устанавливают подписанный пакет после системного запроса прав администратора. Для исходного Linux-пакета v1.3.0 нужна одна ручная установка новой версии, чтобы включить этот механизм. Arch и сборки из исходников обновляются пакетным менеджером.
+Нужен `xdg-desktop-portal` и backend вашего окружения с GlobalShortcuts и RemoteDesktop, например KDE. На X11 используются `xdotool` и `xclip`. В GNOME для значка трея может понадобиться расширение AppIndicator. Начиная с v1.4.0, установленные Fedora RPM и Ubuntu/Debian DEB проверяют обновления в настройках и устанавливают подписанный пакет после системного запроса прав администратора. Для исходного Linux-пакета v1.3.0 нужна одна ручная установка новой версии, чтобы включить этот механизм. Сборки из исходников обновляются пересборкой.
 
 **Пользовательское тестирование v1.4.0 ограничено Fedora Linux 44 KDE Plasma Desktop Edition, Plasma 6.7.5 / KWin 6.7.5, Wayland.** Сборки других систем не означают проверку работы на них. Пользователь подтвердил работу кнопок окна, позиции у каретки, приглушения звука и ограничения частиц капсулой в Fedora KDE Wayland. Остальные зависимости и ограничения — в [руководстве Linux](docs/LINUX.md).
 
@@ -119,8 +103,8 @@ makepkg -si
 Для Windows нужны Rust stable, Node.js 22+, LLVM и MSVC Build Tools. Для Linux системные зависимости и настройка dev-запуска приведены в [руководстве Linux](docs/LINUX.md).
 
 ```bash
-git clone https://github.com/V2P-Dev/Vispeak.git
-cd Vispeak
+git clone https://github.com/V2P-Dev/Vispeak-src.git
+cd Vispeak-src
 npm ci
 npm run tauri dev
 ```
@@ -128,5 +112,5 @@ npm run tauri dev
 Релизная сборка: `npm run tauri build` на Windows, `npm run build:linux -- --bundles deb,rpm -- --locked` на Linux.
 
 ## Лицензия
-Vispeak распространяется под лицензией MIT. Подробности в файле [LICENSE](./LICENSE).
+Vispeak — проприетарное ПО, © V2P | Vladimir Puchnin. Все права защищены. Версии до v1.4.1 включительно были опубликованы под лицензией MIT. Подробности в файле [LICENSE](./LICENSE).
 Информация о сторонних библиотеках и моделях доступна в [THIRD_PARTY_LICENSES.md](./THIRD_PARTY_LICENSES.md).
