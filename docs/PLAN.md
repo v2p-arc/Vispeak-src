@@ -552,3 +552,6 @@ Tauri повторно умножал на scale_factor. Решено: стро�
 - Выпуск использует существующий workflow: Windows + Ubuntu/Debian/Fedora/Arch, затем криптографическая проверка подписей, объединение release notes и Linux-целей в latest.json, публикация как Latest. Публичный ключ и endpoint установленных приложений не меняются. Установленный Fedora RPM 1.4.0 использует цель linux-x86_64-rpm.
 
 - [x] Финальные локальные проверки v1.4.1: cargo test --locked --offline --lib (17 passed, 2 ignored), npm run build, описания обеих Qwen и рекомендуемых моделей ru/en, git diff --check. X11-тест с виртуальным дисплеем и пакеты дистрибутивов дополнительно проверяет GitHub Actions.
+
+- [x] Коммит d345ecf и тег v1.4.1 отправлены на GitHub. Release workflow 38389997816 успешно собрал Windows, Fedora, Ubuntu, Debian и Arch, проверил подписи и опубликовал релиз как Latest с 13 assets.
+- [x] Публичный endpoint releases/latest/download/latest.json отдаёт HTTP 200 и версию 1.4.1; release notes совпадают с файлом релиза. Проверены Windows NSIS и все три цели Linux. Fedora RPM 1.4.1-1 x86_64 проверен криптографически ключом установленной 1.4.0, его размер и SHA-256 совпадают с опубликованным asset. Ключ и endpoint обновления не изменялись. Мост каретки в RPM собран для KWin 6.7.5, совпадающего с установленным пакетом KWin.
