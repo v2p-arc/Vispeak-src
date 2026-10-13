@@ -11,6 +11,7 @@ export interface ModelInfo {
   speed_rating: number;
   languages: number;
   quantization: string;
+  supports_streaming: boolean;
   translation: TranslationSupport;
 }
 
@@ -34,12 +35,15 @@ const MODEL_TAGS: Record<string, string[]> = {
   "small": ["Punctuation", "Multilingual"],
   "medium": ["Punctuation", "Multilingual"],
   "large-v3-turbo": ["Punctuation", "Multilingual", "Максимальное качество"],
-  "parakeet": ["Multilingual", "Recommended"],
+  "parakeet": ["Multilingual"],
   "canary": ["Multilingual"],
-  "gigaam": ["Punctuation", "Russian", "Recommended"],
+  "gigaam": ["Punctuation", "Russian"],
+  "gigaam-v3-e2e-rnnt": ["Punctuation", "Russian", "Recommended"],
+  "orukeet": ["Punctuation", "Multilingual", "Recommended"],
   "nemotron": ["Punctuation", "Multilingual"],
   "qwen": ["Punctuation", "Multilingual"],
-  "qwen3-asr-0.6b": ["Punctuation", "Multilingual"]
+  "qwen3-asr-0.6b": ["Punctuation", "Multilingual"],
+  "qwen3-asr-1.7b": ["Punctuation", "Multilingual"]
 };
 
 const WaveformDivider = () => (
@@ -88,7 +92,7 @@ export function ModelPage({ lang, models, downloading, progressMap, onDownload, 
       </div>
 
       {(() => {
-        const recommendedIds = ["parakeet", "gigaam"];
+        const recommendedIds = ["gigaam-v3-e2e-rnnt", "orukeet"];
         
         const groupModels = (list: ModelInfo[]) => {
           const rec = list.filter(m => recommendedIds.includes(m.id));

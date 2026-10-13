@@ -27,6 +27,7 @@ pub mod paste;
 pub mod paste;
 pub mod settings;
 pub mod transcribe;
+mod inference_control;
 pub mod vad;
 
 use audio::AudioState;

@@ -5,7 +5,7 @@ Vispeak — приложение для диктовки на Windows и Linux. 
 Читать на: [English](README.md) | Русский
 
 ## Особенности
-- 🎙️ **Полностью офлайн**: Аудио не отправляется на сторонние серверы, всё обрабатывается локально на вашем компьютере с помощью Whisper, Parakeet, Canary, GigaAM, Nemotron или Qwen3-ASR.
+- 🎙️ **Полностью офлайн**: Аудио не отправляется на сторонние серверы, всё обрабатывается локально на вашем компьютере с помощью Whisper, Parakeet, Canary, GigaAM, Nemotron, Qwen3-ASR или Orukeet.
 - ⚡ **Глобальный хоткей**: Нажмите `Ctrl+Space` (по умолчанию) в любом приложении, произнесите текст, отпустите клавишу — и текст будет вставлен.
 - 🎨 **Настраиваемый оверлей**: Полный, компактный и мини-виджет, стили спектра и цветовой акцент.
 - 📝 **История и управление**: Локальная история, повторное распознавание, режим удержания или переключения записи, отмена и приглушение других приложений.
@@ -36,7 +36,9 @@ Vispeak — приложение для диктовки на Windows и Linux. 
 | **Whisper** | MIT | `ggerganov/whisper.cpp` | Базовые модели от OpenAI (через whisper.cpp) |
 | **Parakeet TDT / Canary v2** | CC-BY-4.0 | `istupakov/...` | Модели от NVIDIA с высокой точностью |
 | **GigaAM v3** | MIT | `istupakov/gigaam-v3-onnx` | Распознавание русской речи (SberDevices) |
-| **Nemotron 3.5 / Qwen3-ASR** | Разные | `handy-computer/...` | Модели в формате GGUF |
+| **GigaAM v3 E2E RNN-T** | MIT | `handy-computer/gigaam-v3-e2e-rnnt-gguf` | SberDevices, GGUF |
+| **Orukeet 0.6B** | CC-BY-SA-4.0 | `oruk/orukeet` | Parakeet v3, GGUF |
+| **Nemotron 3.5 / Qwen3-ASR 0.6B / 1.7B** | Разные | `handy-computer/...` | Модели в формате GGUF |
 
 Подробную информацию о лицензиях и источниках моделей см. в [THIRD_PARTY_LICENSES.md](./THIRD_PARTY_LICENSES.md).
 

@@ -73,7 +73,7 @@ export function ControlsPage({ lang }: ControlsPageProps) {
     if (nextVal) {
       const settings = await invoke<any>("get_settings");
       const model = settings.active_model || activeModelId;
-      if (model !== "nemotron") {
+      if (!models.find(m => m.id === model)?.supports_streaming) {
         setStreamingWarning(t(lang, "general.streaming_warning_non_nemotron"));
         setTimeout(() => setStreamingWarning(null), 7000);
       }
@@ -516,7 +516,7 @@ export function ControlsPage({ lang }: ControlsPageProps) {
                 </div>
               </div>
               <div className="flex items-center gap-3">
-                {activeModel.id === "gigaam" ? (
+                {["gigaam", "gigaam-v3-e2e-rnnt"].includes(activeModel.id) ? (
                   <span className="text-sm font-medium text-secondary/60 italic pr-2">{t(lang, "controls.only_russian")}</span>
                 ) : (
                   <>

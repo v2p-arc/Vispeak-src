@@ -71,5 +71,8 @@ These models are downloaded from Hugging Face. Their licenses apply to the model
 | **GigaAM v3 E2E** | SberDevices / istupakov | `istupakov/gigaam-v3-onnx` | **MIT** |
 | **Nemotron 3.5 ASR** | NVIDIA / handy-computer | `handy-computer/nemotron-3.5-asr-streaming-0.6b-gguf` | **NVIDIA Open Model License** |
 | **Qwen3-ASR 0.6B** | Qwen / handy-computer | `handy-computer/Qwen3-ASR-0.6B-gguf` | **Apache 2.0** |
+| **Qwen3-ASR 1.7B** | Qwen / handy-computer | `handy-computer/Qwen3-ASR-1.7B-gguf` | **Apache 2.0** |
+| **GigaAM v3 E2E RNN-T** | SberDevices / handy-computer | `handy-computer/gigaam-v3-e2e-rnnt-gguf` | **MIT** |
+| **Orukeet 0.6B** | Oruk AI / NVIDIA | `oruk/orukeet` | **CC-BY-SA-4.0** |
 
 *Note: The Hugging Face repositories are community-maintained mirrors providing quantized / optimized formats (ONNX/GGUF) of the official models.*

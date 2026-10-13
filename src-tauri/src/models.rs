@@ -1,6 +1,7 @@
 use futures_util::StreamExt;
 use reqwest::Client;
 use serde::Serialize;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::PathBuf;
 use tauri::{AppHandle, Emitter};
@@ -28,6 +29,7 @@ pub struct ModelInfo {
     pub languages: u32,
     pub quantization: String,
     pub engine: String,
+    pub supports_streaming: bool,
     pub translation: TranslationSupport,
 }
 
@@ -165,6 +167,34 @@ pub const MODELS: &[ModelDef] = &[
         ],
     },
     ModelDef {
+        id: "gigaam-v3-e2e-rnnt",
+        name: "GigaAM v3 E2E RNN-T",
+        size_mb: 274,
+        accuracy_rating: 5,
+        speed_rating: 4,
+        languages: 1,
+        quantization: "Q8_0",
+        engine: "ggml",
+        translation: TranslationSupport::None,
+        files: &[
+            ("gigaam-v3-e2e-rnnt-Q8_0.gguf", "https://huggingface.co/handy-computer/gigaam-v3-e2e-rnnt-gguf/resolve/b9b68a835993df09018237a11d2a9b8c1925844d/gigaam-v3-e2e-rnnt-Q8_0.gguf"),
+        ],
+    },
+    ModelDef {
+        id: "orukeet",
+        name: "Orukeet 0.6B",
+        size_mb: 740,
+        accuracy_rating: 4,
+        speed_rating: 4,
+        languages: 25,
+        quantization: "Q8_0",
+        engine: "ggml",
+        translation: TranslationSupport::None,
+        files: &[
+            ("orukeet-transcribe-cpp-Q8_0.gguf", "https://huggingface.co/oruk/orukeet/resolve/b59c13a733fce5cf193230d0fa317ee7f145a108/orukeet-transcribe-cpp-Q8_0.gguf"),
+        ],
+    },
+    ModelDef {
         id: "nemotron",
         name: "Nemotron 3.5 ASR 0.6B",
         size_mb: 716,
@@ -189,10 +219,28 @@ pub const MODELS: &[ModelDef] = &[
         engine: "ggml",
         translation: TranslationSupport::None,
         files: &[
-            ("Qwen3-ASR-0.6B-Q8_0.gguf", "https://huggingface.co/handy-computer/Qwen3-ASR-0.6B-gguf/resolve/main/Qwen3-ASR-0.6B-Q8_0.gguf"),
+            ("Qwen3-ASR-0.6B-Q8_0.gguf", "https://huggingface.co/handy-computer/Qwen3-ASR-0.6B-gguf/resolve/28c66fba077f1359a42b52c55b618a24cdb6e0e7/Qwen3-ASR-0.6B-Q8_0.gguf"),
+        ],
+    },
+    ModelDef {
+        id: "qwen3-asr-1.7b",
+        name: "Qwen3-ASR 1.7B",
+        size_mb: 2185,
+        accuracy_rating: 4,
+        speed_rating: 2,
+        languages: 30,
+        quantization: "Q8_0",
+        engine: "ggml",
+        translation: TranslationSupport::None,
+        files: &[
+            ("Qwen3-ASR-1.7B-Q8_0.gguf", "https://huggingface.co/handy-computer/Qwen3-ASR-1.7B-gguf/resolve/3555bd238a8572bbace3ebf60d23b036dc0a5dbe/Qwen3-ASR-1.7B-Q8_0.gguf"),
         ],
     },
 ];
+
+pub fn supports_streaming(id: &str) -> bool {
+    id == "nemotron"
+}
 
 pub fn get_models_dir() -> PathBuf {
     let mut path = get_app_data_dir();
@@ -206,6 +254,68 @@ pub fn get_model_path(id: &str) -> PathBuf {
     path
 }
 
+const DOWNLOAD_MANIFEST: &str = ".download-complete.json";
+// Sizes of the pinned Q8_0 revisions; legacy downloads may be truncated.
+const QWEN_17B_BYTES: u64 = 2_185_030_624;
+fn expected_model_size(id: &str) -> Option<u64> {
+    match id {
+        "qwen3-asr-0.6b" => Some(850_423_456),
+        "qwen3-asr-1.7b" => Some(QWEN_17B_BYTES),
+        _ => None,
+    }
+}
+
+pub fn is_model_downloaded(model: &ModelDef) -> bool {
+    model_files_complete(model, &get_model_path(model.id))
+}
+
+pub fn model_load_error_code(model_id: &str) -> &'static str {
+    match MODELS.iter().find(|m| m.id == model_id) {
+        Some(model) if !is_model_downloaded(model) => "err_model_incomplete",
+        _ => "err_load_failed",
+    }
+}
+
+fn model_files_complete(model: &ModelDef, dir: &std::path::Path) -> bool {
+    let manifest_path = dir.join(DOWNLOAD_MANIFEST);
+    let manifest: Option<HashMap<String, u64>> = if manifest_path.exists() {
+        let Ok(bytes) = fs::read(manifest_path) else {
+            return false;
+        };
+        let Ok(sizes) = serde_json::from_slice(&bytes) else {
+            return false;
+        };
+        Some(sizes)
+    } else {
+        None
+    };
+    model.files.iter().all(|(filename, _)| {
+        let Ok(meta) = fs::metadata(dir.join(filename)) else {
+            return false;
+        };
+        if !meta.is_file() || meta.len() == 0 {
+            return false;
+        }
+        if expected_model_size(model.id).is_some_and(|size| meta.len() != size) {
+            return false;
+        }
+        manifest
+            .as_ref()
+            .map_or(true, |sizes| sizes.get(*filename) == Some(&meta.len()))
+    })
+}
+
+lazy_static::lazy_static! {
+    static ref ACTIVE_DOWNLOADS: std::sync::Mutex<HashSet<String>> = std::sync::Mutex::new(HashSet::new());
+}
+
+struct DownloadGuard(String);
+impl Drop for DownloadGuard {
+    fn drop(&mut self) {
+        ACTIVE_DOWNLOADS.lock().unwrap().remove(&self.0);
+    }
+}
+
 #[tauri::command]
 pub fn get_models() -> Vec<ModelInfo> {
     let settings = load_settings();
@@ -214,8 +324,7 @@ pub fn get_models() -> Vec<ModelInfo> {
     MODELS
         .iter()
         .map(|model| {
-            let path = get_model_path(model.id);
-            let is_downloaded = model.files.iter().all(|(f, _)| path.join(f).exists());
+            let is_downloaded = is_model_downloaded(model);
 
             ModelInfo {
                 id: model.id.to_string(),
@@ -228,6 +337,7 @@ pub fn get_models() -> Vec<ModelInfo> {
                 languages: model.languages,
                 quantization: model.quantization.to_string(),
                 engine: model.engine.to_string(),
+                supports_streaming: supports_streaming(model.id),
                 translation: model.translation.clone(),
             }
         })
@@ -247,10 +357,14 @@ pub async fn download_model(app: AppHandle, id: String) -> Result<(), String> {
         .find(|m| m.id == id)
         .ok_or("Model not found")?;
 
-    let model_dir = get_model_path(&id);
-    if model_dir.exists() {
-        fs::remove_dir_all(&model_dir).map_err(|e| e.to_string())?;
+    {
+        let mut active = ACTIVE_DOWNLOADS.lock().unwrap();
+        if !active.insert(id.clone()) {
+            return Err("Model download already in progress".to_string());
+        }
     }
+    let _guard = DownloadGuard(id.clone());
+    let model_dir = get_model_path(&id);
     fs::create_dir_all(&model_dir).map_err(|e| e.to_string())?;
 
     let client = Client::new();
@@ -261,7 +375,6 @@ pub async fn download_model(app: AppHandle, id: String) -> Result<(), String> {
     for &(filename, url) in model.files {
         let res = client.get(url).send().await.map_err(|e| e.to_string())?;
         if !res.status().is_success() {
-            let _ = fs::remove_dir_all(&model_dir);
             return Err(format!(
                 "Download failed for {}: status {}",
                 filename,
@@ -273,29 +386,25 @@ pub async fn download_model(app: AppHandle, id: String) -> Result<(), String> {
         responses.push((filename, res));
     }
 
-    // 2. Download contents
+    // Final filenames are published only after every response finishes and its
+    // length is verified. Interrupted downloads remain .part files.
     let mut downloaded: u64 = 0;
+    let mut sizes = HashMap::new();
     for (filename, res) in responses {
-        let file_path = model_dir.join(filename);
-        let mut file = tokio::fs::File::create(&file_path).await.map_err(|e| {
-            let _ = fs::remove_dir_all(&model_dir);
-            e.to_string()
-        })?;
-
+        let expected = res.content_length();
+        let part_path = model_dir.join(format!("{filename}.part"));
+        let mut file = tokio::fs::File::create(&part_path)
+            .await
+            .map_err(|e| e.to_string())?;
+        let mut file_size = 0_u64;
         let mut stream = res.bytes_stream();
         while let Some(chunk) = stream.next().await {
-            let chunk = chunk.map_err(|e| {
-                let _ = fs::remove_dir_all(&model_dir);
-                e.to_string()
-            })?;
-            if let Err(e) = file.write_all(&chunk).await {
-                let _ = fs::remove_dir_all(&model_dir);
-                return Err(e.to_string());
-            }
-
+            let chunk = chunk.map_err(|e| e.to_string())?;
+            file.write_all(&chunk).await.map_err(|e| e.to_string())?;
+            file_size += chunk.len() as u64;
             downloaded += chunk.len() as u64;
             if total_size > 0 {
-                let progress = (downloaded as f32 / total_size as f32) * 100.0;
+                let progress = ((downloaded as f64 / total_size as f64) * 100.0).min(99.9) as f32;
                 let _ = app.emit(
                     "download-progress",
                     DownloadProgress {
@@ -305,14 +414,33 @@ pub async fn download_model(app: AppHandle, id: String) -> Result<(), String> {
                 );
             }
         }
-
-        file.flush().await.map_err(|e| {
-            let _ = fs::remove_dir_all(&model_dir);
-            e.to_string()
-        })?;
-        drop(file);
+        if file_size == 0
+            || expected.is_some_and(|size| size != file_size)
+            || (expected_model_size(model.id).is_some_and(|size| file_size != size))
+        {
+            return Err(format!("Incomplete download for {filename}: received {file_size} bytes, expected {expected:?}"));
+        }
+        file.sync_all().await.map_err(|e| e.to_string())?;
+        sizes.insert(filename.to_string(), file_size);
     }
-
+    for &(filename, _) in model.files {
+        tokio::fs::rename(
+            model_dir.join(format!("{filename}.part")),
+            model_dir.join(filename),
+        )
+        .await
+        .map_err(|e| e.to_string())?;
+    }
+    let manifest_part = model_dir.join(format!("{DOWNLOAD_MANIFEST}.part"));
+    tokio::fs::write(
+        &manifest_part,
+        serde_json::to_vec(&sizes).map_err(|e| e.to_string())?,
+    )
+    .await
+    .map_err(|e| e.to_string())?;
+    tokio::fs::rename(manifest_part, model_dir.join(DOWNLOAD_MANIFEST))
+        .await
+        .map_err(|e| e.to_string())?;
     let _ = app.emit(
         "download-progress",
         DownloadProgress {
@@ -320,7 +448,6 @@ pub async fn download_model(app: AppHandle, id: String) -> Result<(), String> {
             progress: 100.0,
         },
     );
-
     Ok(())
 }
 
@@ -341,3 +468,39 @@ pub fn delete_model(id: String) -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(test)]
+mod download_tests {
+    use super::*;
+
+    #[test]
+    fn partial_and_truncated_model_files_are_not_ready() {
+        let dir =
+            std::env::temp_dir().join(format!("vispeak-download-test-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let model = MODELS.iter().find(|m| m.id == "qwen3-asr-1.7b").unwrap();
+        let path = dir.join(model.files[0].0);
+        let part = dir.join(format!("{}.part", model.files[0].0));
+        let file = fs::File::create(&part).unwrap();
+        file.set_len(QWEN_17B_BYTES).unwrap();
+        assert!(!model_files_complete(model, &dir));
+        fs::rename(&part, &path).unwrap();
+        assert!(model_files_complete(model, &dir));
+        file.set_len(736_539_471).unwrap();
+        assert!(!model_files_complete(model, &dir));
+        file.set_len(QWEN_17B_BYTES).unwrap();
+        let manifest = dir.join(DOWNLOAD_MANIFEST);
+        fs::write(
+            &manifest,
+            serde_json::to_vec(&HashMap::from([(model.files[0].0, QWEN_17B_BYTES)])).unwrap(),
+        )
+        .unwrap();
+        assert!(model_files_complete(model, &dir));
+        file.set_len(QWEN_17B_BYTES - 1).unwrap();
+        assert!(!model_files_complete(model, &dir));
+        fs::write(manifest, b"incomplete manifest").unwrap();
+        file.set_len(QWEN_17B_BYTES).unwrap();
+        assert!(!model_files_complete(model, &dir));
+        drop(file);
+        fs::remove_dir_all(dir).unwrap();
+    }
+}

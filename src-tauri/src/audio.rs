@@ -33,6 +33,17 @@ impl Default for AudioState {
     }
 }
 
+pub(crate) fn stop_failed_capture(app: &AppHandle) {
+    let state_arc = app.state::<Arc<Mutex<AudioState>>>();
+    let mut state = state_arc.inner().lock().unwrap();
+    state.is_processing = false;
+    state.is_recording = false;
+    if let Some(stop) = state.stop_tx.take() {
+        let _ = stop.send(());
+    }
+    state.ducking_guard = None;
+}
+
 pub fn start_recording(app: AppHandle) -> Result<(), String> {
     let state_arc = app.state::<Arc<Mutex<AudioState>>>();
     let mut state = state_arc.inner().lock().unwrap();
@@ -523,7 +534,10 @@ fn worker_process(
 
     let is_streaming_enabled = !is_preview
         && settings.streaming_input
-        && settings.active_model.as_deref() == Some("nemotron");
+        && settings
+            .active_model
+            .as_deref()
+            .is_some_and(crate::models::supports_streaming);
     let mut stream_chunk_buffer: Vec<f32> = Vec::with_capacity(2400);
 
     let mut rms_sum = 0.0;
@@ -656,6 +670,15 @@ fn worker_process(
 
     if is_preview {
         return WorkerResult::Completed;
+    }
+
+    // Cancellation or a preload error can stop capture without requesting ASR.
+    // Do not queue that audio again or overwrite the model error with a VAD error.
+    {
+        let state_arc = app.state::<Arc<Mutex<AudioState>>>();
+        if !state_arc.inner().lock().unwrap().is_processing {
+            return WorkerResult::Completed;
+        }
     }
 
     // Call transcription

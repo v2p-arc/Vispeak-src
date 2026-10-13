@@ -5,7 +5,7 @@ Vispeak is a dictation app for Windows and Linux. Press a global hotkey, speak, 
 Read this in: English | [Русский](README.ru.md)
 
 ## Features
-- 🎙️ **Completely Offline**: Audio is never sent to any servers. Everything is processed locally using Whisper, Parakeet, Canary, GigaAM, Nemotron or Qwen3-ASR.
+- 🎙️ **Completely Offline**: Audio is never sent to any servers. Everything is processed locally using Whisper, Parakeet, Canary, GigaAM, Nemotron, Qwen3-ASR or Orukeet.
 - ⚡ **Global Hotkey**: Press `Ctrl+Space` (default) in any app, speak your text, release the keys — and the text is pasted.
 - 🎨 **Customizable Overlay**: Full, compact and mini widgets, spectrum styles and an accent color.
 - 📝 **History and Controls**: Local history, retranscription, push-to-talk or toggle recording, cancellation and audio ducking.
@@ -36,7 +36,9 @@ The application supports various models for transcription. **These are not bundl
 | **Whisper** | MIT | `ggerganov/whisper.cpp` | Base models from OpenAI |
 | **Parakeet TDT / Canary v2** | CC-BY-4.0 | `istupakov/...` | High-accuracy models from NVIDIA |
 | **GigaAM v3** | MIT | `istupakov/gigaam-v3-onnx` | Russian speech recognition (SberDevices) |
-| **Nemotron 3.5 / Qwen3-ASR** | Various | `handy-computer/...` | Models in GGUF format |
+| **GigaAM v3 E2E RNN-T** | MIT | `handy-computer/gigaam-v3-e2e-rnnt-gguf` | SberDevices, GGUF |
+| **Orukeet 0.6B** | CC-BY-SA-4.0 | `oruk/orukeet` | Parakeet v3, GGUF |
+| **Nemotron 3.5 / Qwen3-ASR 0.6B / 1.7B** | Various | `handy-computer/...` | Models in GGUF format |
 
 For detailed information about licenses and model sources, see [THIRD_PARTY_LICENSES.md](./THIRD_PARTY_LICENSES.md).
 

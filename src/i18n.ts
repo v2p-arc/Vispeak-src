@@ -47,7 +47,10 @@ export const translations = {
         "gigaam": "Лучшая для русского языка.",
         "nemotron": "Качественная мультиязычная модель от NVIDIA (40 языков).",
         "qwen": "Мультиязычная модель Qwen с поддержкой русского языка.",
-        "qwen3-asr-0.6b": "Многоязычная модель (30 языков). На чистой русской речи работает неплохо, но заметно хуже основных моделей распознаёт смешанную русско-английскую IT-терминологию (специальные термины/названия могут искажаться).",
+        "qwen3-asr-0.6b": "30 языков, включая русский. Компактная версия Qwen3-ASR: требует меньше памяти и быстрее 1.7B, но может хуже распознавать специальные термины.",
+        "qwen3-asr-1.7b": "30 языков, включая русский. Более точная версия Qwen3-ASR; требует больше памяти и времени на распознавание, чем 0.6B.",
+        "gigaam-v3-e2e-rnnt": "Русская речь с пунктуацией, регистром и нормализацией чисел. Альтернатива GigaAM E2E CTC с декодером RNN-T.",
+        "orukeet": "25 языков, включая русский. Модель на основе Parakeet v3 с пунктуацией и автоматическим определением языка.",
       },
       tags: {
         "Punctuation": "Пунктуация",
@@ -188,7 +191,7 @@ export const translations = {
       auto_unload_15min: "Через 15 минут",
       streaming_input: "Потоковый ввод (Live Text)",
       streaming_input_desc: "Показывает распознаваемый текст в реальном времени во время речи в Полном оверлее",
-      streaming_warning_non_nemotron: "Потоковый ввод пока работает только с моделью Nemotron 3.5 ASR Streaming. Для текущей модели он не будет активирован — вместо этого используется обычная анимация записи.",
+      streaming_warning_non_nemotron: "Потоковый ввод работает только с моделью Nemotron 3.5 ASR Streaming. Для текущей модели он не будет активирован — вместо этого используется обычная анимация записи.",
     },
     history: {
       title: "История",
@@ -248,8 +251,11 @@ export const translations = {
       err_linux_paste: "Не удалось вставить текст. Проверьте фокус окна и доступ к клавиатуре и буферу. Если история включена, текст доступен там",
       err_model_not_found: "Модель не найдена",
       err_load_failed: "Ошибка загрузки модели",
+      err_model_incomplete: "Модель скачана не полностью. Скачайте её заново",
       err_unknown_engine: "Неизвестный тип движка",
       err_transcription_failed: "Ошибка распознавания",
+      err_transcription_timeout: "Распознавание заняло слишком много времени. Выберите модель поменьше",
+      err_transcription_cancelled: "Распознавание отменено",
     },
     updater_status: {
       "package-managed": "Для этой сборки используйте пакетный менеджер или установите пакет со страницы релизов.",
@@ -309,7 +315,10 @@ export const translations = {
         "gigaam": "Best for Russian language.",
         "nemotron": "High-quality multilingual model from NVIDIA (40 languages).",
         "qwen": "Multilingual Qwen model with Russian language support.",
-        "qwen3-asr-0.6b": "Multilingual model (30 languages). Handles clean Russian speech reasonably well, but noticeably weaker than the main models at recognizing mixed Russian-English IT terminology (technical terms/names may get garbled)."
+        "qwen3-asr-0.6b": "30 languages, including Russian. Compact Qwen3-ASR variant: uses less memory and runs faster than 1.7B, but may handle technical terms less accurately.",
+        "qwen3-asr-1.7b": "30 languages, including Russian. More accurate Qwen3-ASR variant; needs more memory and transcription time than 0.6B.",
+        "gigaam-v3-e2e-rnnt": "Russian speech with punctuation, capitalization and number normalization. An alternative to GigaAM E2E CTC with an RNN-T decoder.",
+        "orukeet": "25 languages, including Russian. Built on Parakeet v3 with punctuation and automatic language detection.",
       },
       tags: {
         "Punctuation": "Punctuation",
@@ -450,7 +459,7 @@ export const translations = {
       auto_unload_15min: "After 15 minutes",
       streaming_input: "Streaming Input (Live Text)",
       streaming_input_desc: "Shows transcribed text in real-time while speaking in Full Overlay",
-      streaming_warning_non_nemotron: "Streaming input currently only works with Nemotron 3.5 ASR Streaming. It won't be activated for the current model — standard recording animation will be used instead.",
+      streaming_warning_non_nemotron: "Streaming input works only with Nemotron 3.5 ASR Streaming. It won't be activated for the current model — standard recording animation will be used instead.",
     },
     history: {
       title: "History",
@@ -510,8 +519,11 @@ export const translations = {
       err_linux_paste: "Could not paste text. Check window focus, keyboard and clipboard access. If history is enabled, the text is available there",
       err_model_not_found: "Model not found",
       err_load_failed: "Failed to load model",
+      err_model_incomplete: "Model download is incomplete. Download it again",
       err_unknown_engine: "Unknown engine type",
       err_transcription_failed: "Transcription failed",
+      err_transcription_timeout: "Transcription took too long. Choose a smaller model",
+      err_transcription_cancelled: "Transcription cancelled",
     },
     updater_status: {
       "package-managed": "For this build, use your package manager or install a package from the releases page.",
@@ -540,13 +552,20 @@ export function getLanguage(setting: string): Language {
 export function t(lang: Language, key: string, params?: Record<string, string>): string {
   const parts = key.split(".");
   let current: any = translations[lang];
-  for (const p of parts) {
-    if (current && current[p]) {
-      current = current[p];
-    } else {
+  for (let i = 0; i < parts.length; i++) {
+    if (!current || typeof current !== "object") {
       return key;
     }
+    // Model IDs can contain dots (for example qwen3-asr-1.7b).
+    const remaining = parts.slice(i).join(".");
+    if (Object.prototype.hasOwnProperty.call(current, remaining)) {
+      current = current[remaining];
+      break;
+    }
+    if (!Object.prototype.hasOwnProperty.call(current, parts[i])) return key;
+    current = current[parts[i]];
   }
+  if (typeof current !== "string") return key;
   
   let res = current as string;
   if (params) {

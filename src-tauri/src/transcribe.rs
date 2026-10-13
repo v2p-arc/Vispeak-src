@@ -34,7 +34,7 @@ enum ActiveModel {
 
 pub enum TranscribeMsg {
     Request(TranscribeRequest),
-    Preload { app: AppHandle, model_id: String },
+    Preload { app: AppHandle, model_id: String, generation: u64 },
     UnloadModel,
     StreamChunk { app: AppHandle, samples: Vec<f32> },
     StreamCancel,
@@ -45,6 +45,7 @@ pub struct TranscriberState {
 }
 
 pub struct TranscribeRequest {
+    pub generation: u64,
     pub samples: Vec<f32>,
     pub model_id: String,
     pub app: AppHandle,
@@ -66,11 +67,13 @@ pub fn preload_model(app: &AppHandle, model_id: String) {
         let _ = state.tx.send(TranscribeMsg::Preload {
             app: app.clone(),
             model_id,
+            generation: crate::inference_control::generation(),
         });
     }
 }
 
 pub fn unload_model(app: &AppHandle) {
+    crate::inference_control::cancel();
     if let Some(state) = app.try_state::<TranscriberState>() {
         let _ = state.tx.send(TranscribeMsg::UnloadModel);
     }
@@ -84,6 +87,7 @@ pub fn request_transcription(
 ) {
     let state = app.state::<TranscriberState>();
     let req = TranscribeRequest {
+        generation: crate::inference_control::generation(),
         samples,
         model_id,
         app: app.clone(),
@@ -102,86 +106,106 @@ pub fn send_stream_chunk(app: &AppHandle, samples: Vec<f32>) {
 }
 
 pub fn cancel_stream(app: &AppHandle) {
+    crate::inference_control::cancel();
     if let Some(state) = app.try_state::<TranscriberState>() {
         let _ = state.tx.send(TranscribeMsg::StreamCancel);
     }
 }
 
-fn load_model_instance(app: &AppHandle, model_id: &str) -> Option<ActiveModel> {
-    let model_def = crate::models::MODELS.iter().find(|m| m.id == model_id)?;
-    let model_dir = crate::models::get_model_path(model_def.id);
+fn emit_transcription_error(app: &AppHandle, history_id: Option<i64>, code: &str) {
+    if let Some(id) = history_id {
+        let _ = app.emit("retranscription-error", (id, format!("Error: {code}")));
+    } else {
+        crate::audio::stop_failed_capture(app);
+        let _ = app.emit("transcription-done", format!("Error: {code}"));
+    }
+}
 
-    match model_def.engine {
-        "whisper" => {
-            let path_str = model_dir
-                .join(model_def.files[0].0)
-                .to_string_lossy()
-                .to_string();
-            match WhisperContext::new_with_params(&path_str, WhisperContextParameters::default()) {
-                Ok(ctx) => Some(ActiveModel::Whisper(ctx)),
-                Err(_e) => {
-                    let _ = app.emit("transcription-done", "Error: err_load_failed".to_string());
-                    None
-                }
+fn request_cancelled(req: &TranscribeRequest) -> bool {
+    if req.generation == crate::inference_control::generation() {
+        return false;
+    }
+    if let Some(id) = req.is_retranscription {
+        let _ = req.app.emit(
+            "retranscription-error",
+            (id, "Error: err_transcription_cancelled"),
+        );
+    }
+    true
+}
+
+fn emit_request_error(req: &TranscribeRequest, code: &str) {
+    if !request_cancelled(req) {
+        emit_transcription_error(&req.app, req.is_retranscription, code);
+    }
+}
+
+fn load_model_instance(model_id: &str) -> Result<ActiveModel, String> {
+    let model_def = crate::models::MODELS
+        .iter()
+        .find(|m| m.id == model_id)
+        .ok_or_else(|| format!("Unknown model: {model_id}"))?;
+    let model_dir = crate::models::get_model_path(model_def.id);
+    let start = std::time::Instant::now();
+    crate::log_debug(&format!(
+        "[transcribe] loading model={model_id}, engine={}",
+        model_def.engine
+    ));
+    *DIAGNOSTIC_MODEL_STATE.lock().unwrap() = "Loading".to_string();
+    let result = if !crate::models::is_model_downloaded(model_def) {
+        Err("Model files are missing or incomplete; download the model again".to_string())
+    } else {
+        match model_def.engine {
+            "whisper" => {
+                let path = model_dir.join(model_def.files[0].0);
+                WhisperContext::new_with_params(&path, WhisperContextParameters::default())
+                    .map(ActiveModel::Whisper)
+                    .map_err(|e| e.to_string())
             }
+            "onnx" => match model_def.id {
+                "parakeet" => ParakeetModel::load(&model_dir, &Quantization::Int8)
+                    .map(ActiveModel::Parakeet)
+                    .map_err(|e| e.to_string()),
+                "canary" => CanaryModel::load(&model_dir, &Quantization::Int8)
+                    .map(ActiveModel::Canary)
+                    .map_err(|e| e.to_string()),
+                "gigaam" => GigaAMModel::load(&model_dir, &Quantization::Int8)
+                    .map(ActiveModel::GigaAM)
+                    .map_err(|e| e.to_string()),
+                _ => Err(format!("Unknown ONNX model: {model_id}")),
+            },
+            "ggml" => {
+                let path = model_dir.join(model_def.files[0].0);
+                transcribe_cpp::Model::load(&path)
+                    .map_err(|e| e.to_string())
+                    .and_then(|model| {
+                        model.session().map_err(|e| e.to_string()).map(|session| {
+                            ActiveModel::Ggml {
+                                _model: model,
+                                session,
+                            }
+                        })
+                    })
+            }
+            _ => Err(format!("Unknown engine: {}", model_def.engine)),
         }
-        "onnx" => match model_def.id {
-            "parakeet" => match ParakeetModel::load(&model_dir, &Quantization::Int8) {
-                Ok(m) => Some(ActiveModel::Parakeet(m)),
-                Err(_e) => {
-                    let _ = app.emit("transcription-done", "Error: err_load_failed".to_string());
-                    None
-                }
-            },
-            "canary" => match CanaryModel::load(&model_dir, &Quantization::Int8) {
-                Ok(m) => Some(ActiveModel::Canary(m)),
-                Err(_e) => {
-                    let _ = app.emit("transcription-done", "Error: err_load_failed".to_string());
-                    None
-                }
-            },
-            "gigaam" => match GigaAMModel::load(&model_dir, &Quantization::Int8) {
-                Ok(m) => Some(ActiveModel::GigaAM(m)),
-                Err(_e) => {
-                    let _ = app.emit("transcription-done", "Error: err_load_failed".to_string());
-                    None
-                }
-            },
-            _ => {
-                let _ = app.emit(
-                    "transcription-done",
-                    "Error: err_unknown_engine".to_string(),
-                );
-                None
-            }
-        },
-        "ggml" => {
-            let path_str = model_dir
-                .join(model_def.files[0].0)
-                .to_string_lossy()
-                .to_string();
-            match transcribe_cpp::Model::load(&path_str) {
-                Ok(m) => match m.session() {
-                    Ok(s) => Some(ActiveModel::Ggml { _model: m, session: s }),
-                    Err(_e) => {
-                        let _ = app.emit("transcription-done", "Error: err_load_failed".to_string());
-                        None
-                    }
-                },
-                Err(_e) => {
-                    let _ = app.emit("transcription-done", "Error: err_load_failed".to_string());
-                    None
-                }
-            }
+    };
+    let elapsed = start.elapsed().as_secs_f64();
+    match &result {
+        Ok(_) => {
+            *DIAGNOSTIC_MODEL_STATE.lock().unwrap() = "Loaded".to_string();
+            crate::log_debug(&format!(
+                "[transcribe] model={model_id} loaded in {elapsed:.2}s"
+            ));
         }
-        _ => {
-            let _ = app.emit(
-                "transcription-done",
-                "Error: err_unknown_engine".to_string(),
-            );
-            None
+        Err(e) => {
+            *DIAGNOSTIC_MODEL_STATE.lock().unwrap() = "Unloaded (Load Failed)".to_string();
+            crate::log_debug(&format!(
+                "[transcribe] model={model_id} load failed after {elapsed:.2}s: {e}"
+            ));
         }
     }
+    result
 }
 
 fn transcriber_worker(rx: Receiver<TranscribeMsg>) {
@@ -251,14 +275,12 @@ fn transcriber_worker(rx: Receiver<TranscribeMsg>) {
                 last_stream_emit_time = None;
                 last_typed_committed_len = 0;
                 live_typing_aborted = false;
-                let had_model = active_model.is_some();
                 active_model = None;
                 active_model_id = None;
                 *LOADED_MODEL_ID.lock().unwrap() = None;
-                if had_model {
-                    if let Some(app) = &last_app {
-                        let _ = app.emit("model-unloaded", ());
-                    }
+                *DIAGNOSTIC_MODEL_STATE.lock().unwrap() = "Unloaded".to_string();
+                if let Some(app) = &last_app {
+                    let _ = app.emit("model-unloaded", ());
                 }
                 println!("[info][transcribe] Model explicitly unloaded");
             }
@@ -338,7 +360,10 @@ fn transcriber_worker(rx: Receiver<TranscribeMsg>) {
                     }
                 }
             }
-            TranscribeMsg::Preload { app, model_id } => {
+            TranscribeMsg::Preload { app, model_id, generation } => {
+                if generation != crate::inference_control::generation() {
+                    continue;
+                }
                 last_app = Some(app.clone());
                 if active_model_id.as_deref() != Some(&model_id) || active_model.is_none() {
                     if let Some(mut stream) = active_stream.take() {
@@ -349,17 +374,31 @@ fn transcriber_worker(rx: Receiver<TranscribeMsg>) {
                     last_typed_committed_len = 0;
                     live_typing_aborted = false;
                     let _ = app.emit("model-loading", ());
-                    let loaded = load_model_instance(&app, &model_id);
-                    if let Some(m) = loaded {
+                    active_model = None;
+                    active_model_id = None;
+                    *LOADED_MODEL_ID.lock().unwrap() = None;
+                    let loaded = load_model_instance(&model_id);
+                    if generation != crate::inference_control::generation() {
+                        *DIAGNOSTIC_MODEL_STATE.lock().unwrap() = "Unloaded".to_string();
+                        let _ = app.emit("model-unloaded", ());
+                        continue;
+                    }
+                    if let Ok(m) = loaded {
                         active_model = Some(m);
                         active_model_id = Some(model_id.clone());
                         *LOADED_MODEL_ID.lock().unwrap() = Some(model_id);
                         let _ = app.emit("model-loaded", ());
+                    } else {
+                        let _ = app.emit("model-unloaded", ());
+                        emit_transcription_error(&app, None, crate::models::model_load_error_code(&model_id));
                     }
                 }
                 last_activity = std::time::Instant::now();
             }
             TranscribeMsg::Request(req) => {
+                if request_cancelled(&req) {
+                    continue;
+                }
                 crate::log_debug(&format!("[transcribe] request: samples={}, retranscription={}",
                     req.samples.len(), req.is_retranscription.is_some()));
                 let app = req.app.clone();
@@ -380,17 +419,28 @@ fn transcriber_worker(rx: Receiver<TranscribeMsg>) {
                     last_typed_committed_len = 0;
                     live_typing_aborted = false;
                     let _ = app.emit("model-loading", ());
-                    let loaded = load_model_instance(&app, &req.model_id);
-                    if let Some(m) = loaded {
+                    active_model = None;
+                    active_model_id = None;
+                    *LOADED_MODEL_ID.lock().unwrap() = None;
+                    let loaded = load_model_instance(&req.model_id);
+                    if request_cancelled(&req) {
+                        *DIAGNOSTIC_MODEL_STATE.lock().unwrap() = "Unloaded".to_string();
+                        let _ = app.emit("model-unloaded", ());
+                        continue;
+                    }
+                    if let Ok(m) = loaded {
                         active_model = Some(m);
                         active_model_id = Some(req.model_id.clone());
                         *LOADED_MODEL_ID.lock().unwrap() = Some(req.model_id.clone());
                         let _ = app.emit("model-loaded", ());
                     } else {
+                        let _ = app.emit("model-unloaded", ());
+                        emit_request_error(&req, crate::models::model_load_error_code(&req.model_id));
                         continue;
                     }
                 }
 
+                let inference_start = std::time::Instant::now();
                 let mut result_text = String::new();
 
                 if let Some(am) = active_model.as_mut() {
@@ -403,7 +453,14 @@ fn transcriber_worker(rx: Receiver<TranscribeMsg>) {
 
                     match am {
                         ActiveModel::Whisper(ctx) => {
-                            let mut state = ctx.create_state().expect("failed to create state");
+                            let mut state = match ctx.create_state() {
+                                Ok(state) => state,
+                                Err(e) => {
+                                    crate::log_debug(&format!("[transcribe] Whisper state creation failed: {e}"));
+                                    emit_request_error(&req, "err_transcription_failed");
+                                    continue;
+                                }
+                            };
 
                             let mut params =
                                 FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
@@ -413,8 +470,17 @@ fn transcriber_worker(rx: Receiver<TranscribeMsg>) {
                             params.set_print_realtime(false);
                             params.set_print_timestamps(false);
                             
-                            let n_threads = num_cpus::get_physical() as std::os::raw::c_int;
+                            let n_threads = num_cpus::get_physical().max(1) as std::os::raw::c_int;
                             params.set_n_threads(n_threads);
+
+                            let mut abort = crate::inference_control::WhisperAbort::new(req.generation, req.samples.len());
+                            // state.full is synchronous; abort outlives every callback.
+                            unsafe {
+                                params.set_abort_callback(Some(crate::inference_control::whisper_abort));
+                                params.set_abort_callback_user_data((&mut abort as *mut crate::inference_control::WhisperAbort).cast());
+                                params.set_start_encoder_callback(Some(crate::inference_control::whisper_encoder_begin));
+                                params.set_start_encoder_callback_user_data((&mut abort as *mut crate::inference_control::WhisperAbort).cast());
+                            }
 
                             if let Some(prompt) = &model_settings.initial_prompt {
                                 if !prompt.trim().is_empty() {
@@ -422,11 +488,20 @@ fn transcriber_worker(rx: Receiver<TranscribeMsg>) {
                                 }
                             }
 
-                            if let Err(_e) = state.full(params, &req.samples) {
-                                let _ = app.emit(
-                                    "transcription-done",
-                                    str::to_string("Error: err_transcription_failed"),
-                                );
+                            if let Err(e) = state.full(params, &req.samples) {
+                                crate::log_debug(&format!("[transcribe] Whisper inference failed: {e}"));
+                                if !request_cancelled(&req) {
+                                    let code = if abort.timed_out() { "err_transcription_timeout" } else { "err_transcription_failed" };
+                                    emit_request_error(&req, code);
+                                }
+                                continue;
+                            }
+
+                            if request_cancelled(&req) {
+                                continue;
+                            }
+                            if abort.timed_out() {
+                                emit_request_error(&req, "err_transcription_timeout");
                                 continue;
                             }
 
@@ -454,11 +529,9 @@ fn transcriber_worker(rx: Receiver<TranscribeMsg>) {
                                 },
                             ) {
                                 Ok(res) => result_text = res.text,
-                                Err(_e) => {
-                                    let _ = app.emit(
-                                        "transcription-done",
-                                        str::to_string("Error: err_transcription_failed"),
-                                    );
+                                Err(e) => {
+                                    crate::log_debug(&format!("[transcribe] model={} inference failed: {e}", req.model_id));
+                                    emit_request_error(&req, "err_transcription_failed");
                                     continue;
                                 }
                             }
@@ -480,11 +553,9 @@ fn transcriber_worker(rx: Receiver<TranscribeMsg>) {
                                 },
                             ) {
                                 Ok(res) => result_text = res.text,
-                                Err(_e) => {
-                                    let _ = app.emit(
-                                        "transcription-done",
-                                        str::to_string("Error: err_transcription_failed"),
-                                    );
+                                Err(e) => {
+                                    crate::log_debug(&format!("[transcribe] model={} inference failed: {e}", req.model_id));
+                                    emit_request_error(&req, "err_transcription_failed");
                                     continue;
                                 }
                             }
@@ -498,11 +569,9 @@ fn transcriber_worker(rx: Receiver<TranscribeMsg>) {
                                 },
                             ) {
                                 Ok(res) => result_text = res.text,
-                                Err(_e) => {
-                                    let _ = app.emit(
-                                        "transcription-done",
-                                        str::to_string("Error: err_transcription_failed"),
-                                    );
+                                Err(e) => {
+                                    crate::log_debug(&format!("[transcribe] model={} inference failed: {e}", req.model_id));
+                                    emit_request_error(&req, "err_transcription_failed");
                                     continue;
                                 }
                             }
@@ -547,11 +616,9 @@ fn transcriber_worker(rx: Receiver<TranscribeMsg>) {
 
                                 match session.run(&req.samples, &options) {
                                     Ok(res) => result_text = res.text,
-                                    Err(_e) => {
-                                        let _ = app.emit(
-                                            "transcription-done",
-                                            str::to_string("Error: err_transcription_failed"),
-                                        );
+                                    Err(e) => {
+                                        crate::log_debug(&format!("[transcribe] model={} inference failed: {e}", req.model_id));
+                                        emit_request_error(&req, "err_transcription_failed");
                                         continue;
                                     }
                                 }
@@ -560,8 +627,11 @@ fn transcriber_worker(rx: Receiver<TranscribeMsg>) {
                     }
                 }
 
+                if request_cancelled(&req) {
+                    continue;
+                }
                 let text = result_text.trim().to_string();
-                crate::log_debug(&format!("[transcribe] result: characters={}", text.chars().count()));
+                crate::log_debug(&format!("[transcribe] model={} result: characters={}, inference_seconds={:.2}", req.model_id, text.chars().count(), inference_start.elapsed().as_secs_f64()));
 
                 if let Some(history_id) = req.is_retranscription {
                     if text.is_empty() {
@@ -586,22 +656,6 @@ fn transcriber_worker(rx: Receiver<TranscribeMsg>) {
                     state.is_processing = false;
                     was_processing
                 };
-
-                if active_model.is_none() {
-                    *DIAGNOSTIC_MODEL_STATE.lock().unwrap() = "Loading".to_string();
-                    let loaded = load_model_instance(&app, &req.model_id);
-                    if let Some(m) = loaded {
-                        active_model = Some(m);
-                        active_model_id = Some(req.model_id.clone());
-                        *LOADED_MODEL_ID.lock().unwrap() = Some(req.model_id.clone());
-                        let _ = app.emit("model-loaded", ());
-                        *DIAGNOSTIC_MODEL_STATE.lock().unwrap() = "Loaded".to_string();
-                    } else {
-                        *DIAGNOSTIC_MODEL_STATE.lock().unwrap() =
-                            "Unloaded (Load Failed)".to_string();
-                        continue;
-                    }
-                }
 
                 if is_processing {
                     if text.is_empty() {

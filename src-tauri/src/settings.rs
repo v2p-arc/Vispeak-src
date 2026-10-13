@@ -250,6 +250,13 @@ pub fn get_model_status() -> String {
 
 #[tauri::command]
 pub fn set_active_model(app: tauri::AppHandle, model_id: String) -> Result<(), String> {
+    let model = crate::models::MODELS
+        .iter()
+        .find(|m| m.id == model_id)
+        .ok_or("Model not found")?;
+    if !crate::models::is_model_downloaded(model) {
+        return Err("Model download is incomplete; download it again".to_string());
+    }
     let mut settings = load_settings();
     settings.active_model = Some(model_id);
     save_settings(&settings)?;
