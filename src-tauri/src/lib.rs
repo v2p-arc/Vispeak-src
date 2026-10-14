@@ -16,6 +16,8 @@ pub mod ducking;
 pub mod history;
 pub mod hotkeys;
 #[cfg(windows)]
+pub mod windows_hotkeys;
+#[cfg(windows)]
 pub mod icon;
 #[cfg(target_os = "linux")]
 pub mod linux;

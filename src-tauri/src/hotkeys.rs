@@ -9,6 +9,7 @@ use crate::audio::{
     cancel_action, cancel_action_silently, start_recording, stop_recording, AudioState,
 };
 
+#[allow(dead_code)]
 static CURRENT_GENERATION: AtomicU64 = AtomicU64::new(0);
 
 lazy_static::lazy_static! {
@@ -18,6 +19,7 @@ lazy_static::lazy_static! {
     static ref IS_RECORDING: Arc<Mutex<bool>> = Arc::new(Mutex::new(false));
     static ref PUSH_TO_TALK: Arc<Mutex<bool>> = Arc::new(Mutex::new(false));
     static ref RECORD_START_TIME: Arc<Mutex<Option<Instant>>> = Arc::new(Mutex::new(None));
+    #[allow(dead_code)]
     static ref HOOK_HEARTBEAT: Arc<Mutex<Instant>> = Arc::new(Mutex::new(Instant::now()));
     static ref HOOK_EVENT_COUNT: Arc<Mutex<u64>> = Arc::new(Mutex::new(0));
 }
@@ -261,8 +263,10 @@ fn prune_stuck_keys(current_event_key: Option<&str>) {
     }
 }
 
+#[allow(dead_code)]
 static LIVE_LISTENERS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
+#[allow(dead_code)]
 fn start_rdev_listener(tx: std::sync::mpsc::Sender<HotkeyAction>) {
     let my_gen = CURRENT_GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
 
@@ -571,67 +575,15 @@ pub fn setup_hotkeys(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Err
         }
     });
 
-    // Low level keyboard hook thread with watchdog & self-correction
+    // Hotkey listener: native Win32 RegisterHotKey on Windows, Portal/rdev on Linux
     #[cfg(windows)]
-    start_rdev_listener(tx.clone());
+    crate::windows_hotkeys::start_windows_hotkey_listener(app.handle().clone(), tx.clone());
     #[cfg(target_os = "linux")]
     if crate::linux::is_wayland() {
         crate::linux::start_portal_hotkeys(app.handle().clone(), tx.clone());
     } else {
         start_rdev_listener(tx.clone());
     }
-
-    #[cfg(windows)]
-    let tx_watchdog = tx.clone();
-    #[cfg(windows)]
-    std::thread::spawn(move || {
-        use windows::Win32::System::SystemInformation::GetTickCount;
-        use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
-
-        loop {
-            std::thread::sleep(std::time::Duration::from_millis(2500));
-            prune_stuck_keys(None);
-
-            let heartbeat_elapsed = HOOK_HEARTBEAT.lock().unwrap().elapsed();
-            if heartbeat_elapsed > std::time::Duration::from_secs(10) {
-                let mut lii = LASTINPUTINFO {
-                    cbSize: std::mem::size_of::<LASTINPUTINFO>() as u32,
-                    dwTime: 0,
-                };
-                let sys_input_active = unsafe {
-                    if GetLastInputInfo(&mut lii).as_bool() {
-                        let now_ticks = GetTickCount();
-                        let diff = now_ticks.wrapping_sub(lii.dwTime);
-                        diff < 3000
-                    } else {
-                        false
-                    }
-                };
-
-                if sys_input_active {
-                    // Grace confirmation: wait 1000ms while user is actively using the system.
-                    // If events start arriving (rdev was merely waking up from idle), heartbeat resets.
-                    std::thread::sleep(std::time::Duration::from_millis(1000));
-                    let elapsed_after_grace = HOOK_HEARTBEAT.lock().unwrap().elapsed();
-                    if elapsed_after_grace > std::time::Duration::from_secs(10) {
-                        let still_active = unsafe {
-                            if GetLastInputInfo(&mut lii).as_bool() {
-                                let now_ticks = GetTickCount();
-                                now_ticks.wrapping_sub(lii.dwTime) < 3000
-                            } else {
-                                false
-                            }
-                        };
-                        if still_active {
-                            eprintln!("[warn][hotkeys] Watchdog recovery triggered! Heartbeat stale ({}s) during confirmed active system input. Restarting rdev listener...", elapsed_after_grace.as_secs());
-                            start_rdev_listener(tx_watchdog.clone());
-                        }
-                    }
-                }
-            }
-        }
-    });
-
     Ok(())
 }
 
@@ -651,6 +603,9 @@ pub fn update_hotkey(_app: tauri::AppHandle, new_key: String) -> Result<(), Stri
 
     #[cfg(target_os = "linux")]
     crate::linux::refresh_portal_hotkeys();
+
+    #[cfg(windows)]
+    crate::windows_hotkeys::reload_windows_hotkeys();
 
     Ok(())
 }
@@ -672,6 +627,9 @@ pub fn update_cancel_hotkey(_app: tauri::AppHandle, new_key: String) -> Result<(
     #[cfg(target_os = "linux")]
     crate::linux::refresh_portal_hotkeys();
 
+    #[cfg(windows)]
+    crate::windows_hotkeys::reload_windows_hotkeys();
+
     Ok(())
 }
 
@@ -686,6 +644,9 @@ pub fn update_push_to_talk(_app: tauri::AppHandle, enabled: bool) -> Result<(), 
         let mut ptt = PUSH_TO_TALK.lock().unwrap();
         *ptt = enabled;
     }
+
+    #[cfg(windows)]
+    crate::windows_hotkeys::reload_windows_hotkeys();
 
     Ok(())
 }

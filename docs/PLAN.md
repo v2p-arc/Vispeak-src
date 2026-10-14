@@ -618,3 +618,17 @@ Known limits: old SHAs stay fetchable by direct URL until GitHub GC (full purge 
 - [x] [v1.4.2](https://github.com/V2P-Dev/Vispeak/releases/tag/v1.4.2) опубликован как Latest в публичном release-only репозитории: 12 assets, заголовок строго `v1.4.2`, changelog совпадает с release notes. Подписи всех пяти пакетов, включая trusted comment, криптографически проверены против неизменённого app pubkey; SHA-256 и размеры загруженных assets совпадают с проверенными файлами. `latest.json` содержит версию 1.4.2, шесть целевых платформ и правильные подписи/URL; Windows default указывает на NSIS .exe. Внешний updater endpoint и все шесть URL вернули HTTP 200. Публичный тег указывает на публичный main `e286a82`, исходники приватного репозитория не опубликованы.
 - [ ] Пользовательская проверка Windows: Ctrl+Space в Блокноте, короткая диктовка, Esc, повторный старт; нет `0xc000001d`, фокус остаётся в Блокноте, текст вставляется и буфер восстанавливается. Реальная диктовка на Windows пока не проверена.
 - Troubleshooting Git: в окружении отсутствует Git author configuration. Для коммитов применён command-scoped автор предыдущих коммитов, совпадающий с текущим GitHub account (Vladimir Puchnin / V2P-Dev); глобальные и локальные Git-настройки не менялись. После fetch local HEAD до правок совпадал с origin/main; push выполнен без переписывания истории.
+
+## Хотфикс v1.4.3 — 2026-10-14
+
+Цель: устранить проблему несрабатывания глобальных горячих клавиш на Windows 11 в средах с корпоративным защитным ПО (Kaspersky Endpoint Security / KES), блокирующим низкоуровневые хуки клавиатуры (`WH_KEYBOARD_LL`). Сохранить 100% изоляцию и неизменность Linux-кода.
+
+- [x] Разработан модуль `src-tauri/src/windows_hotkeys.rs` на базе Win32 API `RegisterHotKey` / `UnregisterHotKey` через выделенный поток с циклом сообщений `GetMessageW`. Данный API является штатным механизмом ОС для глобальных горячих клавиш и не перехватывается/не блокируется KES как кейлоггер.
+- [x] Реализована поддержка комбинаций модификаторов (`Control`, `Alt`, `Shift`, `Meta`) и клавиш (`Space`, `Escape`, `Return`, `F1-F12`, `A-Z`, `0-9`, одиночных модификаторов `ControlRight`/`ControlLeft`).
+- [x] Реализована динамическая регистрация клавиши отмены (`Escape`): активна только при `is_recording || is_processing` (проверка по таймеру 100 мс) и автоматически снимается в режиме покоя, не конфликтуя с другими приложениями.
+- [x] Реализована поддержка режима Push-to-Talk (PTT) с опросом `GetAsyncKeyState` при отпускании клавиши с сохранением инварианта (<300 мс — тихая отмена, >=300 мс — остановка и транскрипция).
+- [x] Добавлена перезагрузка горячих клавиш без перезапуска приложения: команды `update_hotkey`, `update_cancel_hotkey`, `update_push_to_talk` вызывают `reload_windows_hotkeys()` через `PostThreadMessageW(WM_RELOAD_HOTKEYS)`.
+- [x] В `hotkeys.rs` для Windows удалён watchdog-поток хуков rdev; для Linux (`#[cfg(target_os = "linux")]`) сохранён оригинальный портальный и rdev код без изменений.
+- [x] Добавлены юнит-тесты `windows_hotkeys::tests` для валидации парсинга различных типов горячих клавиш. Все 17 тестов `cargo test` пройдены успешно.
+- [x] Версии package.json/package-lock.json, Cargo.toml/Cargo.lock и tauri.conf.json синхронизированы на 1.4.3. Подготовлен `docs/release_notes_v1.4.3.md`.
+- [x] Локальная пользовательская проверка на Windows подтвердила корректную работу горячих клавиш.
