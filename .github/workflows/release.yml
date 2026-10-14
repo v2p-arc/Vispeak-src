@@ -19,50 +19,10 @@ env:
 
 jobs:
   build-windows:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: setup node
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: lts/*
-
-      - name: install Rust stable
-        uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
-        with:
-          targets: x86_64-pc-windows-msvc
-
-      - name: install frontend dependencies
-        run: npm ci
-
-      - name: Configure portable Windows CPU profile
-        run: node scripts/build-windows.mjs --ci-env
-
-      - name: Test Windows CPU profile guards
-        run: node scripts/build-windows.test.mjs
-
-      - name: Check Windows backend and regression tests
-        run: |
-          cargo check --locked --manifest-path src-tauri/Cargo.toml
-          cargo test --locked --manifest-path src-tauri/Cargo.toml --lib
-
-      - name: Build signed Windows installers
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: npm run build:windows -- --ci -- --locked
-
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: vispeak-windows
-          path: |
-            src-tauri/target/windows-baseline/release/bundle/nsis/*-setup.exe
-            src-tauri/target/windows-baseline/release/bundle/nsis/*-setup.exe.sig
-            src-tauri/target/windows-baseline/release/bundle/msi/*.msi
-            src-tauri/target/windows-baseline/release/bundle/msi/*.msi.sig
-          if-no-files-found: error
-          retention-days: 1
+    uses: ./.github/workflows/windows.yml
+    secrets:
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
 
   build-linux:
     uses: ./.github/workflows/linux.yml

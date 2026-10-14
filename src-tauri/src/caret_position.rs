@@ -666,7 +666,10 @@ mod tests {
         assert_eq!(CaretRect::new(100, 100, 102, 120).kind, CaretKind::Caret);
         assert_eq!(CaretRect::new(100, 100, 400, 130).kind, CaretKind::Field);
         assert_eq!(CaretRect::new(100, 100, 900, 600).kind, CaretKind::Area);
-        assert_eq!(CaretRect::new(100, 100, 300, 200).kind, CaretKind::Area);
+        assert_eq!(CaretRect::new(100, 100, 300, 200).kind, CaretKind::Field);
+        assert_eq!(CaretRect::new(100, 100, 4100, 350).kind, CaretKind::Field);
+        assert_eq!(CaretRect::new(100, 100, 4101, 350).kind, CaretKind::Area);
+        assert_eq!(CaretRect::new(100, 100, 4100, 351).kind, CaretKind::Area);
     }
 
     #[test]
