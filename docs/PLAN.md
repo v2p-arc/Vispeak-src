@@ -370,6 +370,7 @@ Tauri повторно умножал на scale_factor. Решено: стро�
 - На будущее: кастомные модели пользователя (сканирование папки, Пересканировать).
 
 ## Known Issues
+- **Windows v1.4.1 — 2026-10-14**: установленная сборка падает с `0xc000001d` на i7-1355U / Ryzen 5 5600. По точному RVA `0x104982b` в архивном release EXE обнаружена AVX-512-инструкция при инициализации CPU backend ggml; PE timestamp совпадает с журналом пользователя. Причина этого вылета установлена. Переносимый Windows-профиль подготовлен, но исправленный Windows EXE ещё не собран и диктовка на Windows не проверена. Linux у пользователя работает.
 - Chrome/Edge UIA: в строке поиска «Новой вкладки» UIA возвращает координаты нижней
   границы выпадающего списка, капсула чуть ниже поля. Ограничение
   accessibility-дерева Chromium (приемлемо).
@@ -378,6 +379,10 @@ Tauri повторно умножал на scale_factor. Решено: стро�
   не-модификаторную клавишу). На X11 работает без ограничений.
 
 ### Известные проблемы (Troubleshooting)
+
+- **Windows `0xc000001d` / AVX-512**: `GGML_NATIVE=ON` в MSVC-сборках позволяет включить ISA сервера сборки. Выключение только `GGML_AVX512` при включённом `GGML_NATIVE` недостаточно: `FindSIMD.cmake` меняет флаги заново. `npm run build:windows` фиксирует `GGML_NATIVE=OFF` и x86 SIMD-флаги обеих ggml-копий через переменные для whisper-rs-sys и CMake args для transcribe-cpp-sys; использует отдельный `target/windows-baseline` и проверяет release CMake caches после сборки. Подробнее: `docs/WINDOWS_BUILD.md`. Это ограничивает оптимизации CPU; скорость требуется измерить на Windows. Linux-профиль не менялся.
+
+- Ошибку Windows можно открыть через `Win+R` → `eventvwr.msc` → «Журналы Windows / Приложение»; нужны имя сбойного модуля и код исключения в момент вылета. `vispeak_debug.log` пока остаётся относительно рабочей папки; пробный перенос журнала в каталог данных не включён в узкий Windows-хотфикс.
 
 - **Оверлей "зависает на галочке" при моментальном старте новой диктовки в Toggle-режиме**: Если пользователь начинал новую диктовку в пределах 300мс после завершения предыдущей (пока шёл процесс вставки текста `paste_text`), новая диктовка успешно начиналась, но затем событие `transcription-done` от старой диктовки перетирало UI-состояние. В итоге оверлей показывал зеленую галочку, устанавливал таймаут 1.5с на скрытие, а затем Rust игнорировал команду `hide_overlay`, так как `state.is_recording` уже был `true` от новой диктовки. Решено: В `transcribe.rs` перед отправкой `transcription-done` проверяем `state.is_recording`; если началась новая диктовка — пропускаем отправку устаревшего события.
 
@@ -583,3 +588,28 @@ Amendments from opus-reviewer (2026-10-13):
 - After step 5: delete signing secrets from the public repo; after step 6: disable Actions, wiki, projects in the public repo; delete old Actions runs/artifacts (owner OK); decide on GitHub Support purge request.
 
 Known limits: old SHAs stay fetchable by direct URL until GitHub GC (full purge only via GitHub Support); old releases' "Source code" archives show the stripped tree; old Actions logs stay public unless deleted.
+
+## Диагностика Windows v1.4.1 — 2026-10-14
+
+- [x] Сравнены изменения 1.2.0 → 1.3.0 (порт Linux) и 1.4.0 → 1.4.1. Прямой причины Windows-вылета не установлено. Сбой во время записи предшествует VAD/обычному ASR; проверять также получение активного окна/каретки, ducking, WASAPI и показ оверлея.
+- Найден потенциальный дефект общего захвата: неограниченная очередь отдельных сэмплов и работа входного потока до завершения VAD. Пробная правка очереди и её тесты прошли локальную проверку, но после подтверждения AVX-512-причины исключены из v1.4.2. Аудиопуть, хоткеи, логирование, UI и вставка текста остаются как в HEAD до этой задачи, чтобы не расширять Windows-хотфикс и не затрагивать рабочий Linux.
+- [x] В Windows release job добавлены `cargo check --locked` и `cargo test --locked --lib` перед сборкой установщиков. Workflow проверен actionlint. Windows job не запускался; изменения локальные, без коммита/публикации.
+- [x] До уточнения пользователем приоритета Windows выполнены локальные `cargo check --locked --offline`, `cargo test --locked --offline --lib` (21 passed, 2 ignored), `npm run build`, `git diff --check`; dev-бинарник запущен на Linux. Эти проверки не подтверждают работу Windows и не проверяли диктовку/микрофон. Дальнейшее Linux-тестирование остановлено по просьбе пользователя.
+- [x] Получен Windows Application Error: `vispeak.exe 1.4.1.0`, `0xc000001d`, RVA `0x104982b`, PE timestamp `0x6ace179f`. В EXE из сохранённого NSIS v1.4.1 тот же timestamp. Дизассемблирование по `ImageBase 0x140000000 + RVA` показывает `vmovups ..., %zmm0` (AVX-512). Ссылка на GUID CPU backend и последовательность создания контекста сопоставлены с `ggml_backend_cpu_init` в исходниках ggml. Оба названных процессора не поддерживают AVX-512. Аудиоочередь не объясняет этот код исключения.
+- [x] Подготовлен `scripts/build-windows.mjs` и команда `npm run build:windows`: фиксированный переносимый x86_64-профиль обеих нативных библиотек, отдельный кеш, проверка CMake-флагов до успешного завершения сборки. Windows job задаёт этот же профиль до cargo check/test, затем собирает установщики через wrapper. Linux workflow/script не изменены.
+- [x] Проверки Windows build guard: 4 теста прошли при прямом запуске `node scripts/build-windows.test.mjs`; проверены переопределение native/AVX-512, оба кеша, устаревший ISA-кеш и опасные compiler flags. `node --check`, actionlint и `git diff --check` прошли. Это проверки сборочного профиля, не запуск Linux-приложения и не Windows-runtime. Извлечённый для анализа EXE и временные fixtures удалены.
+- [ ] Собрать исправленную Windows-версию и проверить установленную сборку на i7-1355U и Ryzen 5 5600: 10 циклов записи/остановки, Esc, повторный старт, PTT/Toggle, отсутствие роста памяти и торможения, фокус в Блокноте, вставка и восстановление буфера. Проверить по модели каждого движка и измерить время ASR. До этого работоспособность исправленного Windows EXE остаётся неподтверждённой.
+- Среда: в этом чате доступен только Linux-хост, Windows-VM у пользователя пока нет. Для следующего этапа нужна Windows-среда с интерактивной сессией и аудиовходом; SSH подходит для сборок/логов, но сам по себе не проверяет хоткей, WASAPI, фокус и вставку на рабочем столе.
+- Troubleshooting проверки: первый dev-запуск ограничен песочницей (`listen EPERM ::1:5173`); разрешённый запуск с временным `XDG_DATA_HOME` прошёл. Временные данные удалены. Запуск и тесты установленной Windows-сборки не выполнялись.
+
+## Хотфикс v1.4.2 — 2026-10-14
+
+Цель: устранить Windows AVX-512-вылет, сохранить Linux-поведение, синхронизировать исходники с приватным `V2P-Dev/Vispeak-src` и получить новые установщики в приватном CI.
+
+- [x] Состав хотфикса ограничен Windows build wrapper/guards, Windows release job, версиями и документацией. Пробные изменения Rust-аудио, хоткеев, журнала и i18n исключены; файлы `src-tauri/src/**` и `src/**` не отличаются от исходного HEAD.
+- [x] Версия 1.4.2 синхронизирована в package.json/package-lock.json, Cargo.toml/Cargo.lock и tauri.conf.json. Release notes: `docs/release_notes_v1.4.2.md`; updater pubkey и endpoint не менялись.
+- [x] Проверки итогового состояния: `cargo check --locked --offline`; `cargo test --locked --offline --lib` — 17 passed, 2 ignored (интерактивный KDE и изолированный X11); `npm run build`; Windows profile guards — 4 passed; actionlint обоих workflows; согласованность версии/неизменность updater и application source; `git diff --check`. Linux `npm run tauri dev -- --no-watch` собрал и запустил 1.4.2, завершился с кодом 0; временные данные удалены. Полная диктовка/микрофон локально не проверялись, X11 clipboard дополнительно проверит CI.
+- [ ] Коммит и push в приватный origin по прямой команде пользователя; подтвердить совпадение local HEAD и origin/main перед удалением/клонированием папки.
+- [ ] Приватный CI: Windows check/test/build, Ubuntu/Debian/Fedora check/test/packages; проверить подписи и updater manifest. Ручной release workflow создаёт только dry-run draft и не меняет Latest.
+- [ ] После проверки сборок выпуск v1.4.2 в публичный release-only репозиторий; создание/push release-тега остаются отдельными command-gated действиями по AGENTS.md.
+- [ ] Пользовательская проверка Windows: Ctrl+Space в Блокноте, короткая диктовка, Esc, повторный старт; нет `0xc000001d`, фокус остаётся в Блокноте, текст вставляется и буфер восстанавливается. Реальная диктовка на Windows пока не проверена.
