@@ -1,6 +1,6 @@
 [package]
 name = "vispeak"
-version = "1.4.3"
+version = "1.5.0"
 description = "Offline voice dictation"
 license = "LicenseRef-Proprietary"
 homepage = "https://github.com/V2P-Dev/Vispeak"

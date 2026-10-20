@@ -632,3 +632,12 @@ Known limits: old SHAs stay fetchable by direct URL until GitHub GC (full purge 
 - [x] Добавлены юнит-тесты `windows_hotkeys::tests` для валидации парсинга различных типов горячих клавиш. Все 17 тестов `cargo test` пройдены успешно.
 - [x] Версии package.json/package-lock.json, Cargo.toml/Cargo.lock и tauri.conf.json синхронизированы на 1.4.3. Подготовлен `docs/release_notes_v1.4.3.md`.
 - [x] Локальная пользовательская проверка на Windows подтвердила корректную работу горячих клавиш.
+
+## Релиз v1.5.0 — 2026-10-20
+
+Цель: Windows-установщик ставит приложение в `C:\Program Files\Vispeak` вместо `%LOCALAPPDATA%\Vispeak`.
+
+- [x] `src-tauri/tauri.conf.json`: `bundle.windows.nsis.installMode = "perMachine"` (раньше блока не было, действовал умолчательный `currentUser`). Linux-конфиг не затронут. Данные остаются в `%LOCALAPPDATA%\app.vispeak` (`settings::get_app_data_dir()`), код не менялся.
+- [x] Версия 1.5.0 синхронизирована в package.json/package-lock.json, Cargo.toml/Cargo.lock и tauri.conf.json. Release notes: `docs/release_notes_v1.5.0.md`. Updater pubkey и endpoint не менялись.
+- [ ] Не проверено на Windows (сборка с Linux невозможна, см. `docs/WINDOWS_BUILD.md`): установка в `C:\Program Files\Vispeak` с запросом UAC; отсутствие дублей ярлыков/автозапуска при обновлении с per-user 1.4.3 (старая установка в `%LOCALAPPDATA%\Vispeak`, реестр HKCU); автообновление проходит с UAC; приложение после установки запущено без повышенных прав (Ctrl+Space, вставка в Блокнот).
+- Known issue: пользователи без прав администратора не смогут установить или обновить приложение. Обновление больше не тихое (UAC при каждом апдейте).
