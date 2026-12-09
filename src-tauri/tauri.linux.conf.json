@@ -9,7 +9,7 @@
     "category": "Utility",
     "shortDescription": "Offline voice dictation",
     "longDescription": "Local speech recognition and dictation for Linux and Windows.",
-    "homepage": "https://github.com/V2P-Dev/Vispeak",
+    "homepage": "https://github.com/v2p-arc/Vispeak",
     "linux": {
       "deb": {
         "files": {

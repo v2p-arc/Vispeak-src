@@ -19,4 +19,4 @@
 
 ---
 📥 Download the installer from the Assets below, or check for updates in a supported installed version.
-ℹ️ See the [README](https://github.com/V2P-Dev/Vispeak#readme) and [Linux guide](https://github.com/V2P-Dev/Vispeak/blob/v1.4.0/docs/LINUX.md) for installation and desktop limitations.
+ℹ️ See the [README](https://github.com/v2p-arc/Vispeak#readme) and [Linux guide](https://github.com/v2p-arc/Vispeak/blob/v1.4.0/docs/LINUX.md) for installation and desktop limitations.

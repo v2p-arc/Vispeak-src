@@ -72,17 +72,17 @@ If unsure whether a message is a command to perform a git action, assume it is
 NOT, and ask.
 
 ### Repositories and release pipeline (since 2026-10-13)
-- Source code lives ONLY in the private repo `V2P-Dev/Vispeak-src` (local `origin`).
-  The public repo `V2P-Dev/Vispeak` is release-only: README, LICENSE,
+- Source code lives ONLY in the private repo `v2p-arc/Vispeak-src` (local `origin`).
+  The public repo `v2p-arc/Vispeak` is release-only: README, LICENSE,
   THIRD_PARTY_LICENSES.md, user part of docs/LINUX.md, screenshots and the GPL KWin
   bridge source. NEVER push source code, branches or tags of `Vispeak-src` to the
   public repo, and never add it as a git remote.
 - The public repo URL must never change: installed copies poll
-  `https://github.com/V2P-Dev/Vispeak/releases/latest/download/latest.json`.
+  `https://github.com/v2p-arc/Vispeak/releases/latest/download/latest.json`.
 - A release is published by pushing tag `vX.Y.Z` to `Vispeak-src`. `release.yml` builds
   Windows + Ubuntu/Debian/Fedora, signs, builds latest.json via
   `scripts/prepare-release-updater.py`, verifies every signature against the app
-  pubkey, uploads a draft to `V2P-Dev/Vispeak` and publishes it as Latest.
+  pubkey, uploads a draft to `v2p-arc/Vispeak` and publishes it as Latest.
   `docs/release_notes_vX.Y.Z.md` must exist or the run fails.
 - A manual run of `release.yml` (workflow_dispatch) is a dry run: draft release
   `vX.Y.Z-dryrun-<run id>` in the public repo, never published. Delete it after review.
@@ -90,7 +90,7 @@ NOT, and ask.
   (private repo Actions minutes are limited on the Free plan).
 - Secrets in `Vispeak-src`: `TAURI_SIGNING_PRIVATE_KEY`,
   `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, `RELEASE_TOKEN` (fine-grained PAT, Contents
-  read/write on `V2P-Dev/Vispeak` only, no expiration; if it is revoked or
+  read/write on `v2p-arc/Vispeak` only, no expiration; if it is revoked or
   regenerated, update the secret or releases fail). The public repo holds no secrets and has Actions disabled.
 - The KWin caret bridge (`packaging/linux/kwin-caret/`) is GPL-2.0-or-later. Every
   release attaches `vX.Y.Z-kwin-caret-source.tar.gz`. If the bridge changes, also

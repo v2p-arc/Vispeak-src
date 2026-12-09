@@ -6,5 +6,5 @@
 
 ---
 📥 Download the installer from the Assets below.
-📖 First time here? See the [README](https://github.com/V2P-Dev/Vispeak#readme)
+📖 First time here? See the [README](https://github.com/v2p-arc/Vispeak#readme)
 for features, privacy, and installation.

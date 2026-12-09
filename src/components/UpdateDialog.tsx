@@ -70,7 +70,7 @@ export function UpdateDialog({ update, lang, onClose }: UpdateDialogProps) {
               {t(lang, "updater_status.see_github")}
               <button 
                 className="text-primary underline hover:opacity-80 cursor-pointer transition-colors"
-                onClick={() => openUrl(`https://github.com/V2P-Dev/Vispeak/releases/tag/v${update.version}`)}
+                onClick={() => openUrl(`https://github.com/v2p-arc/Vispeak/releases/tag/v${update.version}`)}
               >
                 {t(lang, "updater_status.release_notes_github")}
               </button>

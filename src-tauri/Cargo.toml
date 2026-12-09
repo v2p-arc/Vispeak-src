@@ -3,7 +3,7 @@ name = "vispeak"
 version = "1.6.0"
 description = "Offline voice dictation"
 license = "LicenseRef-Proprietary"
-homepage = "https://github.com/V2P-Dev/Vispeak"
+homepage = "https://github.com/v2p-arc/Vispeak"
 authors = ["V2P | Vladimir Puchnin"]
 edition = "2021"
 

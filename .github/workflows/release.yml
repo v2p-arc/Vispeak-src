@@ -1,7 +1,7 @@
 name: 'Publish Release'
 
-# Source lives in the private V2P-Dev/Vispeak-src; releases are published to the
-# public V2P-Dev/Vispeak, which installed copies poll for updates.
+# Source lives in the private v2p-arc/Vispeak-src; releases are published to the
+# public v2p-arc/Vispeak, which installed copies poll for updates.
 # A tag push publishes. A manual run is a dry run: it uploads a draft release
 # under a throwaway tag name that is never created, and leaves it for review.
 
@@ -15,7 +15,7 @@ permissions:
   contents: read
 
 env:
-  GH_REPO: V2P-Dev/Vispeak
+  GH_REPO: v2p-arc/Vispeak
 
 jobs:
   build-windows:

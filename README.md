@@ -54,7 +54,7 @@ If you like Vispeak and want to support its development, you can do so here:
 
 ## Installation
 
-Download a build from **Assets** in the [latest release](https://github.com/V2P-Dev/Vispeak/releases/latest). All builds target x86_64.
+Download a build from **Assets** in the [latest release](https://github.com/v2p-arc/Vispeak/releases/latest). All builds target x86_64.
 
 ### Windows 10/11
 
@@ -103,7 +103,7 @@ Wayland inserts the completed result; live typing is disabled. Shortcuts must in
 Windows requires Rust stable, Node.js 22+, LLVM and MSVC Build Tools. Linux system dependencies and dev setup are documented in the [Linux guide](docs/LINUX.md).
 
 ```bash
-git clone https://github.com/V2P-Dev/Vispeak-src.git
+git clone https://github.com/v2p-arc/Vispeak-src.git
 cd Vispeak-src
 npm ci
 npm run tauri dev

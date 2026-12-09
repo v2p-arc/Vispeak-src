@@ -54,7 +54,7 @@ Vispeak — приложение для диктовки на Windows и Linux. 
 
 ## Установка
 
-Готовые сборки доступны в [последнем релизе](https://github.com/V2P-Dev/Vispeak/releases/latest), раздел **Assets**. Все сборки — x86_64.
+Готовые сборки доступны в [последнем релизе](https://github.com/v2p-arc/Vispeak/releases/latest), раздел **Assets**. Все сборки — x86_64.
 
 ### Windows 10/11
 
@@ -103,7 +103,7 @@ sudo dnf install ./*fedora*.rpm
 Для Windows нужны Rust stable, Node.js 22+, LLVM и MSVC Build Tools. Для Linux системные зависимости и настройка dev-запуска приведены в [руководстве Linux](docs/LINUX.md).
 
 ```bash
-git clone https://github.com/V2P-Dev/Vispeak-src.git
+git clone https://github.com/v2p-arc/Vispeak-src.git
 cd Vispeak-src
 npm ci
 npm run tauri dev

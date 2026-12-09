@@ -69,7 +69,7 @@ export function UpdaterProvider({ children }: { children: React.ReactNode }) {
     console.log("======================================");
     console.log("[UPDATER] Application version:", currentVersion);
     console.log("[UPDATER] Updater initialized: true");
-    console.log("[UPDATER] Endpoint: https://github.com/V2P-Dev/Vispeak/releases/latest/download/latest.json");
+    console.log("[UPDATER] Endpoint: https://github.com/v2p-arc/Vispeak/releases/latest/download/latest.json");
     console.log("[UPDATER] Request started");
 
     try {

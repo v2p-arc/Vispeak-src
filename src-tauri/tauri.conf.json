@@ -72,7 +72,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDNBRDE4NkY3NENCRDA3NDAKUldSQUI3MU05NGJST2loemU2UDZ4NTRLWVpWbUF1bzhrdlpOcC9XMGphc1N6ck9hbStFUUkzTGoK",
       "endpoints": [
-        "https://github.com/V2P-Dev/Vispeak/releases/latest/download/latest.json"
+        "https://github.com/v2p-arc/Vispeak/releases/latest/download/latest.json"
       ]
     }
   }
