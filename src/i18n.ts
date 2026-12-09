@@ -51,11 +51,15 @@ export const translations = {
         "qwen3-asr-1.7b": "30 языков, включая русский. Более точная версия Qwen3-ASR; требует больше памяти и времени на распознавание, чем 0.6B.",
         "gigaam-v3-e2e-rnnt": "Русская речь с пунктуацией, регистром и нормализацией чисел. Альтернатива GigaAM E2E CTC с декодером RNN-T.",
         "orukeet": "25 языков, включая русский. Модель на основе Parakeet v3 с пунктуацией и автоматическим определением языка.",
+        "gigaam-v4-e2e-rnnt": "Русский и английский с пунктуацией, регистром и нормализацией чисел. Новая быстрая архитектура Zapformer (RNN-T).",
+        "gigaam-multilingual-v2-e2e-rnnt": "21 язык, включая русский, английский, языки Европы и СНГ. Архитектура Zapformer с пунктуацией и автоопределением языка.",
+        "parakeet-ultra": "25 европейских языков, включая русский. Улучшенная версия Parakeet v3 от Moondream с пунктуацией и автоопределением языка.",
       },
       tags: {
         "Punctuation": "Пунктуация",
         "Multilingual": "Мультиязычная",
         "Russian": "Русский язык",
+        "RU + EN": "RU + EN",
         "Для слабых ПК": "Для слабых ПК",
         "Максимальное качество": "Максимальное качество",
         "Recommended": "Рекомендуемая"
@@ -319,11 +323,15 @@ export const translations = {
         "qwen3-asr-1.7b": "30 languages, including Russian. More accurate Qwen3-ASR variant; needs more memory and transcription time than 0.6B.",
         "gigaam-v3-e2e-rnnt": "Russian speech with punctuation, capitalization and number normalization. An alternative to GigaAM E2E CTC with an RNN-T decoder.",
         "orukeet": "25 languages, including Russian. Built on Parakeet v3 with punctuation and automatic language detection.",
+        "gigaam-v4-e2e-rnnt": "Russian and English with punctuation, capitalization and number normalization. Fast Zapformer architecture (RNN-T).",
+        "gigaam-multilingual-v2-e2e-rnnt": "21 languages, including Russian, English, European and CIS languages. Zapformer architecture with punctuation and auto language detection.",
+        "parakeet-ultra": "25 European languages, including Russian. Post-trained Parakeet v3 by Moondream with punctuation and automatic language detection.",
       },
       tags: {
         "Punctuation": "Punctuation",
         "Multilingual": "Multilingual",
         "Russian": "Russian",
+        "RU + EN": "RU + EN",
         "Для слабых ПК": "For low-end PCs",
         "Максимальное качество": "Maximum quality",
         "Recommended": "Recommended"

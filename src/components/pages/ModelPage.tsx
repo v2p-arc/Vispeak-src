@@ -38,12 +38,15 @@ const MODEL_TAGS: Record<string, string[]> = {
   "parakeet": ["Multilingual"],
   "canary": ["Multilingual"],
   "gigaam": ["Punctuation", "Russian"],
-  "gigaam-v3-e2e-rnnt": ["Punctuation", "Russian", "Recommended"],
-  "orukeet": ["Punctuation", "Multilingual", "Recommended"],
+  "gigaam-v3-e2e-rnnt": ["Punctuation", "Russian"],
+  "orukeet": ["Punctuation", "Multilingual"],
   "nemotron": ["Punctuation", "Multilingual"],
   "qwen": ["Punctuation", "Multilingual"],
   "qwen3-asr-0.6b": ["Punctuation", "Multilingual"],
-  "qwen3-asr-1.7b": ["Punctuation", "Multilingual"]
+  "qwen3-asr-1.7b": ["Punctuation", "Multilingual"],
+  "gigaam-v4-e2e-rnnt": ["Punctuation", "RU + EN", "Recommended"],
+  "gigaam-multilingual-v2-e2e-rnnt": ["Punctuation", "Multilingual", "Recommended"],
+  "parakeet-ultra": ["Punctuation", "Multilingual"]
 };
 
 const WaveformDivider = () => (
@@ -92,7 +95,7 @@ export function ModelPage({ lang, models, downloading, progressMap, onDownload, 
       </div>
 
       {(() => {
-        const recommendedIds = ["gigaam-v3-e2e-rnnt", "orukeet"];
+        const recommendedIds = ["gigaam-v4-e2e-rnnt", "gigaam-multilingual-v2-e2e-rnnt"];
         
         const groupModels = (list: ModelInfo[]) => {
           const rec = list.filter(m => recommendedIds.includes(m.id));

@@ -79,5 +79,8 @@ These models are downloaded from Hugging Face. Their licenses apply to the model
 | **Qwen3-ASR 1.7B** | Qwen / handy-computer | `handy-computer/Qwen3-ASR-1.7B-gguf` | **Apache 2.0** |
 | **GigaAM v3 E2E RNN-T** | SberDevices / handy-computer | `handy-computer/gigaam-v3-e2e-rnnt-gguf` | **MIT** |
 | **Orukeet 0.6B** | Oruk AI / NVIDIA | `oruk/orukeet` | **CC-BY-SA-4.0** |
+| **GigaAM v4 E2E RNN-T** | SberDevices / handy-computer | `handy-computer/gigaam-v4-e2e-rnnt-gguf` | **MIT** |
+| **GigaAM Multilingual v2** | SberDevices / handy-computer | `handy-computer/gigaam-multilingual-v2-e2e-rnnt-gguf` | **MIT** |
+| **Parakeet Ultra 0.6B** | Moondream / NVIDIA / handy-computer | `handy-computer/parakeet-ultra-gguf` | **CC-BY-4.0** |
 
 *Note: The Hugging Face repositories are community-maintained mirrors providing quantized / optimized formats (ONNX/GGUF) of the official models.*

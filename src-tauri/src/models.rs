@@ -236,6 +236,48 @@ pub const MODELS: &[ModelDef] = &[
             ("Qwen3-ASR-1.7B-Q8_0.gguf", "https://huggingface.co/handy-computer/Qwen3-ASR-1.7B-gguf/resolve/3555bd238a8572bbace3ebf60d23b036dc0a5dbe/Qwen3-ASR-1.7B-Q8_0.gguf"),
         ],
     },
+    ModelDef {
+        id: "gigaam-v4-e2e-rnnt",
+        name: "GigaAM v4 E2E RNN-T",
+        size_mb: 255,
+        accuracy_rating: 5,
+        speed_rating: 5,
+        languages: 2,
+        quantization: "Q8_0",
+        engine: "ggml",
+        translation: TranslationSupport::None,
+        files: &[
+            ("gigaam-v4-e2e-rnnt-Q8_0.gguf", "https://huggingface.co/handy-computer/gigaam-v4-e2e-rnnt-gguf/resolve/442d9ac7b0e71f6db48ad8021600a51bf48509c8/gigaam-v4-e2e-rnnt-Q8_0.gguf"),
+        ],
+    },
+    ModelDef {
+        id: "gigaam-multilingual-v2-e2e-rnnt",
+        name: "GigaAM Multilingual v2",
+        size_mb: 828,
+        accuracy_rating: 5,
+        speed_rating: 3,
+        languages: 21,
+        quantization: "Q8_0",
+        engine: "ggml",
+        translation: TranslationSupport::None,
+        files: &[
+            ("gigaam-multilingual-v2-e2e-rnnt-Q8_0.gguf", "https://huggingface.co/handy-computer/gigaam-multilingual-v2-e2e-rnnt-gguf/resolve/900498822f139362454a97a487a9e9778ca57b01/gigaam-multilingual-v2-e2e-rnnt-Q8_0.gguf"),
+        ],
+    },
+    ModelDef {
+        id: "parakeet-ultra",
+        name: "Parakeet Ultra 0.6B",
+        size_mb: 740,
+        accuracy_rating: 5,
+        speed_rating: 4,
+        languages: 25,
+        quantization: "Q8_0",
+        engine: "ggml",
+        translation: TranslationSupport::None,
+        files: &[
+            ("parakeet-ultra-Q8_0.gguf", "https://huggingface.co/handy-computer/parakeet-ultra-gguf/resolve/a1539be1b849ea7463b88343e5277b373d0c4ea9/parakeet-ultra-Q8_0.gguf"),
+        ],
+    },
 ];
 
 pub fn supports_streaming(id: &str) -> bool {
@@ -261,6 +303,9 @@ fn expected_model_size(id: &str) -> Option<u64> {
     match id {
         "qwen3-asr-0.6b" => Some(850_423_456),
         "qwen3-asr-1.7b" => Some(QWEN_17B_BYTES),
+        "gigaam-v4-e2e-rnnt" => Some(255_076_352),
+        "gigaam-multilingual-v2-e2e-rnnt" => Some(827_548_800),
+        "parakeet-ultra" => Some(740_363_168),
         _ => None,
     }
 }

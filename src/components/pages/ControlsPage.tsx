@@ -224,6 +224,13 @@ export function ControlsPage({ lang }: ControlsPageProps) {
         { value: "es", label: t(lang, "controls.lang_opts.es") }
       ];
     }
+    if (activeModel?.id === "gigaam-v4-e2e-rnnt") {
+      return [
+        { value: "auto", label: t(lang, "controls.lang_opts.auto") },
+        { value: "ru", label: t(lang, "controls.lang_opts.ru") },
+        { value: "en", label: t(lang, "controls.lang_opts.en") }
+      ];
+    }
     return [
       { value: "auto", label: t(lang, "controls.lang_opts.auto") },
       { value: "ru", label: t(lang, "controls.lang_opts.ru") },

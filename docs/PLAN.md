@@ -164,6 +164,9 @@ Vispeak — desktop-приложение для локальной офлайн-
   (лицензия — уточняется). Через движок `transcribe.cpp` (ggml).
 - **Qwen3-ASR 0.6B**: `handy-computer/Qwen3-ASR-0.6B-gguf` (лицензия — уточняется).
   Через движок `transcribe.cpp` (ggml).
+- **GigaAM v4 E2E RNN-T**: `handy-computer/gigaam-v4-e2e-rnnt-gguf` (MIT, SberDevices). `Q8_0` (~255 МБ), RU + EN, Zapformer + RNN-T, `streaming: false` в `transcribe.cpp` 0.6.0.
+- **GigaAM Multilingual v2**: `handy-computer/gigaam-multilingual-v2-e2e-rnnt-gguf` (MIT, SberDevices). `Q8_0` (~828 МБ), 21 язык (RU, EN, Европа + СНГ), Zapformer + RNN-T, `streaming: false` в `transcribe.cpp` 0.6.0.
+- **Parakeet Ultra 0.6B**: `handy-computer/parakeet-ultra-gguf` (CC-BY-4.0, Moondream / NVIDIA). `Q8_0` (~740 МБ), 25 языков, `streaming: false` в `transcribe.cpp` 0.6.0.
 
 ### Поддержка перевода (Speech Translation)
 | Модель | Офиц. перевод | В интеграции | Поле translation |
@@ -174,6 +177,9 @@ Vispeak — desktop-приложение для локальной офлайн-
 | Canary 1B v2 | EN/DE/FR/ES ⇄ | Да (`supports_translation`) | `Pairs(["EN","DE","FR","ES"])` |
 | Nemotron 3.5 ASR | нет | нет | `None` |
 | Qwen3-ASR 0.6B | нет | нет | `None` |
+| GigaAM v4 E2E RNN-T | нет (RU + EN ASR) | нет | `None` |
+| GigaAM Multilingual v2 | нет (21 язык ASR) | нет | `None` |
+| Parakeet Ultra 0.6B | нет (25 языков ASR) | нет | `None` |
 
 ### Отклонённые модели
 - **FunASR MLT Nano**: нет русского (31 язык без RU).
