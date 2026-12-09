@@ -44,9 +44,14 @@ export function verifyWindowsCpuCaches(targetDir) {
   const buildDir = join(targetDir, "release", "build");
   const entries = existsSync(buildDir) ? readdirSync(buildDir) : [];
   for (const engine of ["whisper-rs-sys", "transcribe-cpp-sys"]) {
-    const caches = entries.filter(name => name.startsWith(`${engine}-`))
-      .map(name => join(buildDir, name, "out", "build", "CMakeCache.txt"))
-      .filter(existsSync);
+    const legacyCaches = entries
+      .filter(name => name.startsWith(`${engine}-`))
+      .map(name => join(buildDir, name, "out", "build", "CMakeCache.txt"));
+    const engineDir = join(buildDir, engine);
+    const nestedCaches = existsSync(engineDir)
+      ? readdirSync(engineDir).map(hash => join(engineDir, hash, "out", "build", "CMakeCache.txt"))
+      : [];
+    const caches = [...legacyCaches, ...nestedCaches].filter(existsSync);
     if (caches.length === 0) throw new Error(`Missing ${engine} release CMake cache`);
     for (const path of caches) {
       const cache = readFileSync(path, "utf8");

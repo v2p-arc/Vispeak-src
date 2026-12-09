@@ -67,3 +67,20 @@ test("compiler ISA flags are rejected even when ggml options say OFF", t => {
     assert.throws(() => verifyWindowsCpuCaches(dir), /nonportable compiler flags/);
   }
 });
+
+test("Cargo 1.100 nested build layout is verified for both engines", t => {
+  const dir = mkdtempSync(join(tmpdir(), "vispeak-windows-cpu-nested-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const paths = {};
+  for (const engine of ["whisper-rs-sys", "transcribe-cpp-sys"]) {
+    const out = join(dir, "release", "build", engine, "0123456789abcdef", "out", "build");
+    mkdirSync(out, { recursive: true });
+    paths[engine] = join(out, "CMakeCache.txt");
+    writeFileSync(paths[engine], Object.entries(windowsCpuFlags)
+      .map(([key, value]) => `${key}:BOOL=${value}`).join("\n"));
+  }
+  assert.doesNotThrow(() => verifyWindowsCpuCaches(dir));
+  writeFileSync(paths["transcribe-cpp-sys"], Object.entries(windowsCpuFlags)
+    .map(([key, value]) => `${key}:BOOL=${key === "GGML_NATIVE" ? "ON" : value}`).join("\n"));
+  assert.throws(() => verifyWindowsCpuCaches(dir), /GGML_NATIVE=ON/);
+});

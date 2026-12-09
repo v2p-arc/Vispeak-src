@@ -23,9 +23,10 @@ jobs:
         with:
           node-version: lts/*
 
-      - name: install Rust stable
-        uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249 # stable
+      - name: install Rust 1.99.1 (avoids Cargo 1.100 build-dir layout bug in ort-sys 2.0.0-rc.12)
+        uses: dtolnay/rust-toolchain@686976e191b89faba57d3206551f0f330d8cb249
         with:
+          toolchain: 1.99.1
           targets: x86_64-pc-windows-msvc
 
       - name: install frontend dependencies
