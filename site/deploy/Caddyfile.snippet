@@ -1,0 +1,5 @@
+# Public product site (indexed; NO X-Robots-Tag: noindex).
+vispeak.v2p.su {
+    encode zstd gzip
+    reverse_proxy vispeak-site:3008
+}

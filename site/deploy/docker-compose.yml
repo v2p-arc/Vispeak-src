@@ -1,0 +1,25 @@
+services:
+  vispeak-site:
+    image: vispeak-site:latest
+    container_name: vispeak-site
+    pull_policy: never
+    restart: unless-stopped
+    mem_limit: 256m
+    environment:
+      - NODE_ENV=production
+      - PORT=3008
+      - HOSTNAME=0.0.0.0
+    expose:
+      - "3008"
+    networks:
+      - edge
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3008/').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+networks:
+  edge:
+    external: true
